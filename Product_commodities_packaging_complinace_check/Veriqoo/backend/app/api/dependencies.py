@@ -77,7 +77,6 @@ def get_inspection_execution_service(
     """Provide process-local InspectionExecutionService."""
     global _GLOBAL_EXECUTION_SERVICE
     from backend.app.services.inspection.execution import InspectionExecutionService
-    from backend.app.services.inspection.service import InspectionService
 
     if _GLOBAL_EXECUTION_SERVICE is None:
         service = get_inspection_service(orchestrator=orchestrator)
@@ -248,10 +247,7 @@ def get_authority_repository():
     if _GLOBAL_AUTHORITY_REPO is None:
         settings = get_settings()
         if settings.supabase_url and (getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key):
-            _GLOBAL_AUTHORITY_REPO = SupabaseAuthorityRepository(
-                supabase_url=settings.supabase_url,
-                supabase_key=getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key,
-            )
+            _GLOBAL_AUTHORITY_REPO = SupabaseAuthorityRepository(settings=settings)
         else:
             _GLOBAL_AUTHORITY_REPO = InMemoryAuthorityRepository()
     return _GLOBAL_AUTHORITY_REPO
@@ -260,10 +256,30 @@ def get_authority_repository():
 def get_authority_service(
     repo: Any = Depends(get_authority_repository),
 ):
-    """Provide AuthorityService coordinator for Phase U9 / T3-4."""
+    """Provide AuthorityService coordinator for T3-4."""
     from backend.app.services.authority.service import AuthorityService
 
     return AuthorityService(repository=repo)
+
+
+def get_authority_intelligence_service(
+    store: InMemoryInspectionStore = Depends(get_session_store),
+    intelligence_service: Any = Depends(get_consumer_intelligence_service),
+    consumer_result_service: Any = Depends(get_consumer_result_service),
+    heatmap_service: Any = Depends(get_heatmap_service),
+):
+    """Provide AuthorityIntelligenceService coordinator for Phase U9."""
+    from backend.app.localization.service import get_localization_service
+    from backend.app.services.authority.intelligence import AuthorityIntelligenceService
+
+    loc = get_localization_service()
+    return AuthorityIntelligenceService(
+        store=store,
+        localization=loc,
+        consumer_intel_service=intelligence_service,
+        consumer_result_service=consumer_result_service,
+        heatmap_service=heatmap_service,
+    )
 
 
 _GLOBAL_INSPECTION_REPO: Any = None
@@ -406,10 +422,7 @@ def get_user_profile_repository():
     if _GLOBAL_USER_PROFILE_REPO is None:
         settings = get_settings()
         if settings.supabase_url and (getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key):
-            _GLOBAL_USER_PROFILE_REPO = SupabaseUserProfileRepository(
-                supabase_url=settings.supabase_url,
-                supabase_key=getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key,
-            )
+            _GLOBAL_USER_PROFILE_REPO = SupabaseUserProfileRepository(settings=settings)
         else:
             _GLOBAL_USER_PROFILE_REPO = InMemoryUserProfileRepository()
     return _GLOBAL_USER_PROFILE_REPO
@@ -438,10 +451,7 @@ def get_saved_product_repository():
     if _GLOBAL_SAVED_PRODUCT_REPO is None:
         settings = get_settings()
         if settings.supabase_url and (getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key):
-            _GLOBAL_SAVED_PRODUCT_REPO = SupabaseSavedProductRepository(
-                supabase_url=settings.supabase_url,
-                supabase_key=getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key,
-            )
+            _GLOBAL_SAVED_PRODUCT_REPO = SupabaseSavedProductRepository(settings=settings)
         else:
             _GLOBAL_SAVED_PRODUCT_REPO = InMemorySavedProductRepository()
     return _GLOBAL_SAVED_PRODUCT_REPO
@@ -476,27 +486,41 @@ def get_consumer_issue_repository():
     if _GLOBAL_CONSUMER_ISSUE_REPO is None:
         settings = get_settings()
         if settings.supabase_url and (getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key):
-            _GLOBAL_CONSUMER_ISSUE_REPO = SupabaseConsumerIssueRepository(
-                supabase_url=settings.supabase_url,
-                supabase_key=getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key,
-            )
+            _GLOBAL_CONSUMER_ISSUE_REPO = SupabaseConsumerIssueRepository(settings=settings)
         else:
             _GLOBAL_CONSUMER_ISSUE_REPO = InMemoryConsumerIssueRepository()
     return _GLOBAL_CONSUMER_ISSUE_REPO
+
+
+_GLOBAL_VERIFIED_LOCATION_REGISTRY: Any = None
+
+
+def get_verified_location_registry():
+    """Provide singleton ServerVerifiedLocationRegistry for trusted jurisdiction resolution."""
+    global _GLOBAL_VERIFIED_LOCATION_REGISTRY
+    from backend.app.services.consumer_issues.jurisdiction import ServerVerifiedLocationRegistry
+
+    if _GLOBAL_VERIFIED_LOCATION_REGISTRY is None:
+        _GLOBAL_VERIFIED_LOCATION_REGISTRY = ServerVerifiedLocationRegistry()
+    return _GLOBAL_VERIFIED_LOCATION_REGISTRY
 
 
 def get_consumer_issue_service(
     repo: Any = Depends(get_consumer_issue_repository),
     store: InMemoryInspectionStore = Depends(get_session_store),
     saved_product_repo: Any = Depends(get_saved_product_repository),
+    location_registry: Any = Depends(get_verified_location_registry),
 ):
     """Provide ConsumerIssueService coordinator for T3-3."""
+    from backend.app.services.consumer_issues.jurisdiction import DefaultTrustedJurisdictionResolver
     from backend.app.services.consumer_issues.service import ConsumerIssueService
 
+    resolver = DefaultTrustedJurisdictionResolver(registry=location_registry)
     return ConsumerIssueService(
         repository=repo,
         session_store=store,
         saved_product_repository=saved_product_repo,
+        jurisdiction_resolver=resolver,
     )
 
 
@@ -514,10 +538,7 @@ def get_establishment_repository():
     if _GLOBAL_ESTABLISHMENT_REPO is None:
         settings = get_settings()
         if settings.supabase_url and (getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key):
-            _GLOBAL_ESTABLISHMENT_REPO = SupabaseEstablishmentRepository(
-                supabase_url=settings.supabase_url,
-                supabase_key=getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key,
-            )
+            _GLOBAL_ESTABLISHMENT_REPO = SupabaseEstablishmentRepository(settings=settings)
         else:
             _GLOBAL_ESTABLISHMENT_REPO = InMemoryEstablishmentRepository()
     return _GLOBAL_ESTABLISHMENT_REPO
@@ -546,10 +567,7 @@ def get_authority_case_repository():
     if _GLOBAL_AUTHORITY_CASE_REPO is None:
         settings = get_settings()
         if settings.supabase_url and (getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key):
-            _GLOBAL_AUTHORITY_CASE_REPO = SupabaseAuthorityCaseRepository(
-                supabase_url=settings.supabase_url,
-                supabase_key=getattr(settings, "supabase_service_role_key", None) or settings.supabase_anon_key,
-            )
+            _GLOBAL_AUTHORITY_CASE_REPO = SupabaseAuthorityCaseRepository(settings=settings)
         else:
             _GLOBAL_AUTHORITY_CASE_REPO = InMemoryAuthorityCaseRepository()
     return _GLOBAL_AUTHORITY_CASE_REPO

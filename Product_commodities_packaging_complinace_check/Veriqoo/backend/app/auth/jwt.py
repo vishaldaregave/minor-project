@@ -37,6 +37,8 @@ def validate_supabase_jwt(
     token: str,
     settings: Settings | None = None,
     secret_override: str | None = None,
+    secret: str | None = None,
+    audience: str | None = None,
 ) -> AuthenticatedUser:
     """Cryptographically validate a Supabase Auth JWT access token and return AuthenticatedUser.
 
@@ -63,9 +65,10 @@ def validate_supabase_jwt(
     cfg = settings or get_settings()
 
     # Determine cryptographic verification secret
-    # Priority: secret_override -> supabase_jwt_secret -> supabase_service_role_key -> supabase_anon_key
+    # Priority: secret_override -> secret -> supabase_jwt_secret -> supabase_service_role_key -> supabase_anon_key
     verification_key = (
         secret_override
+        or secret
         or getattr(cfg, "supabase_jwt_secret", "")
         or cfg.supabase_service_role_key
         or cfg.supabase_anon_key
@@ -81,7 +84,7 @@ def validate_supabase_jwt(
     try:
         unverified_header = jwt.get_unverified_header(token_str)
         alg = unverified_header.get("alg", "HS256")
-    except Exception as exc:
+    except Exception:
         raise AuthException(
             code=AuthErrorCode.AUTHENTICATION_INVALID,
             message="Malformed or unreadable authentication token header.",
@@ -89,7 +92,7 @@ def validate_supabase_jwt(
 
     try:
         # Cryptographically decode and verify signature & claims
-        aud = getattr(cfg, "supabase_jwt_audience", "authenticated") or None
+        aud = audience if audience is not None else (getattr(cfg, "supabase_jwt_audience", "authenticated") or None)
         payload: dict[str, Any] = jwt.decode(
             token_str,
             verification_key,

@@ -51,6 +51,13 @@ def create_telegram_bot_handlers(adapter: TelegramBotAdapter) -> list[Any]:
             reply = adapter.handle_help(identity)
             await update.message.reply_text(reply, parse_mode="Markdown")
 
+    async def lang_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        identity = _extract_identity(update)
+        if identity and update.message:
+            lang_code = context.args[0] if context.args else None
+            reply = adapter.handle_lang(identity, lang_code=lang_code)
+            await update.message.reply_text(reply, parse_mode="Markdown")
+
     async def link_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         identity = _extract_identity(update)
         if identity and update.message:
@@ -118,6 +125,7 @@ def create_telegram_bot_handlers(adapter: TelegramBotAdapter) -> list[Any]:
     return [
         CommandHandler("start", start_cmd),
         CommandHandler("help", help_cmd),
+        CommandHandler("lang", lang_cmd),
         CommandHandler("link", link_cmd),
         CommandHandler("unlink", unlink_cmd),
         CommandHandler("new", new_cmd),
@@ -139,4 +147,3 @@ def build_telegram_application(token: str, adapter: TelegramBotAdapter) -> Appli
     for h in handlers:
         app.add_handler(h)
     return app
-

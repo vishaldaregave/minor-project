@@ -44,8 +44,8 @@ async def get_current_user(
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={
-                    "code": AuthErrorCode.AUTHENTICATION_INVALID.value,
-                    "message": "Invalid Authorization header format. Expected 'Bearer <token>'.",
+                    "code": AuthErrorCode.AUTHENTICATION_REQUIRED.value,
+                    "message": "Bearer authentication is required.",
                     "details": {},
                 },
             )
@@ -68,4 +68,3 @@ def get_require_authority_user():
     """Lazily import require_authority_user to prevent circular imports."""
     from backend.app.services.authority.dependencies import require_authority_user
     return require_authority_user
-

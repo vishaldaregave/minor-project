@@ -179,6 +179,32 @@ class EstablishmentService:
             details={"establishment_id": establishment_id},
         )
 
+    def get_establishment_audit_timeline(
+        self,
+        authority: AuthorityPrincipal,
+        establishment_id: str,
+    ) -> list[dict[str, Any]]:
+        """Retrieve audit history for an establishment, strictly bounded by officer jurisdiction."""
+        self._enforce_active_authority(authority)
+
+        est = self.repo.get_by_id(establishment_id)
+        if not est:
+            raise EstablishmentNotFoundError(
+                f"Establishment '{establishment_id}' was not found.",
+                details={"establishment_id": establishment_id},
+            )
+
+        if (
+            authority.jurisdiction.state_code != est.state_code
+            or est.district_code not in authority.jurisdiction.authorized_district_codes
+        ):
+            raise AuthorityJurisdictionDeniedError(
+                f"Officer is not authorized to view audit timeline for establishment in {est.state_code}/{est.district_code}.",
+                details={"establishment_id": establishment_id},
+            )
+
+        return self.repo.get_audit_events(establishment_id)
+
     def list_establishments(
         self,
         authority: AuthorityPrincipal,

@@ -1,12 +1,17 @@
-"""Domain models and data contracts for Phase U9 — Authority Intelligence & Risk Prioritization."""
+"""Domain models and data contracts for Phase U9 (Authority Intelligence) & T3-4 (Authority Case Workflow)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Iterable
+import uuid
 
+
+# =====================================================================
+# Phase U9 — Authority Intelligence & Risk Prioritization Models
+# =====================================================================
 
 class AuthorityPriority(str, Enum):
     """Deterministic priority classification for inspection queue ranking."""
@@ -199,3 +204,149 @@ class AuthorityOverviewMetrics:
             "top_violated_requirements": list(self.top_violated_requirements),
             "generated_at": self.generated_at,
         }
+
+
+# =====================================================================
+# T3-4 — Authority RBAC, Jurisdiction, and Case Workflow Models
+# =====================================================================
+
+class DepartmentCode(str, Enum):
+    """Statutory enforcement departments."""
+    LEGAL_METROLOGY = "LEGAL_METROLOGY"
+    FOOD_SAFETY = "FOOD_SAFETY"
+    CONSUMER_AFFAIRS = "CONSUMER_AFFAIRS"
+
+
+class JurisdictionLevel(str, Enum):
+    """Granularity of an authority officer's geographical scope."""
+    DISTRICT = "DISTRICT"
+    STATE = "STATE"
+    NATIONAL = "NATIONAL"
+
+
+@dataclass
+class JurisdictionScope:
+    """Explicit geographical boundaries assigned to an authority profile."""
+    state_code: str
+    level: JurisdictionLevel | str = JurisdictionLevel.DISTRICT
+    authorized_district_codes: set[str] | frozenset[str] | list[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        if not self.state_code or not isinstance(self.state_code, str) or not self.state_code.strip():
+            raise ValueError("JurisdictionScope requires a non-empty state_code.")
+        self.state_code = self.state_code.strip().upper()
+
+        if not isinstance(self.level, JurisdictionLevel):
+            try:
+                self.level = JurisdictionLevel(str(self.level).strip().upper())
+            except ValueError as exc:
+                raise ValueError(f"Invalid JurisdictionLevel: {self.level}") from exc
+
+        raw_districts: Iterable[str] = self.authorized_district_codes or []
+        if isinstance(raw_districts, str):
+            raw_districts = [raw_districts]
+        normalized = {
+            str(d).strip().upper()
+            for d in raw_districts
+            if d is not None and str(d).strip()
+        }
+        if not normalized:
+            raise ValueError("JurisdictionScope requires at least one authorized district code.")
+        self.authorized_district_codes = normalized
+
+
+@dataclass(frozen=True)
+class CaseJurisdiction:
+    """Canonical jurisdiction metadata attached to a consumer complaint case."""
+    department: str
+    state_code: str
+    district_code: str
+
+    def is_valid(self) -> bool:
+        return bool(
+            self.department and self.department.strip()
+            and self.state_code and self.state_code.strip()
+            and self.district_code and self.district_code.strip()
+        )
+
+
+@dataclass
+class AuthorityProfile:
+    """Persisted statutory authority profile mapped to a Supabase user."""
+    user_id: str
+    department: str
+    designation: str
+    jurisdiction: JurisdictionScope
+    badge_number: str | None = None
+    is_active: bool = True
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.created_at and self.created_at.tzinfo is None:
+            self.created_at = self.created_at.replace(tzinfo=timezone.utc)
+        if self.updated_at is None:
+            self.updated_at = self.created_at
+        elif self.updated_at.tzinfo is None:
+            self.updated_at = self.updated_at.replace(tzinfo=timezone.utc)
+
+
+@dataclass
+class AuthorityPrincipal:
+    """Resolved authenticated authority security context injected into endpoints."""
+    user_id: str
+    email: str | None = None
+    app_role: str = "authority"
+    department: str = DepartmentCode.LEGAL_METROLOGY.value
+    designation: str = ""
+    jurisdiction: JurisdictionScope | None = None
+    is_active: bool = True
+    badge_number: str | None = None
+
+
+class AuditEventType(str, Enum):
+    """Immutable audit event types emitted by authority case workflows."""
+    CASE_ASSIGNED = "CASE_ASSIGNED"
+    CASE_REASSIGNED = "CASE_REASSIGNED"
+    STATUS_CHANGED = "STATUS_CHANGED"
+    NOTE_ADDED = "NOTE_ADDED"
+    JURISDICTION_VERIFIED = "JURISDICTION_VERIFIED"
+
+
+@dataclass
+class AuditEvent:
+    """Immutable audit log entry for case investigations."""
+    issue_id: str | None = None
+    actor_id: str = ""
+    actor_role: str = "authority"
+    event_type: str = ""
+    previous_state: str | None = None
+    new_state: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+    def __post_init__(self) -> None:
+        if self.created_at and self.created_at.tzinfo is None:
+            self.created_at = self.created_at.replace(tzinfo=timezone.utc)
+
+
+@dataclass
+class InvestigationNote:
+    """Confidential internal investigation note linked to a consumer issue."""
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    issue_id: str = ""
+    author_id: str = ""
+    note_text: str = ""
+    is_internal: bool = True
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.created_at and self.created_at.tzinfo is None:
+            self.created_at = self.created_at.replace(tzinfo=timezone.utc)
+        if self.updated_at is None:
+            self.updated_at = self.created_at
+        elif self.updated_at.tzinfo is None:
+            self.updated_at = self.updated_at.replace(tzinfo=timezone.utc)

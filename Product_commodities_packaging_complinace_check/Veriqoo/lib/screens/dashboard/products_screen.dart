@@ -87,10 +87,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: FutureBuilder<List<_Product>>(
         future: future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError)
+          }
+          if (snapshot.hasError) {
             return _Error(error: snapshot.error!, retry: refresh);
+          }
           final list = filtered(snapshot.data ?? const []);
           final pages = list.isEmpty ? 1 : (list.length / pageSize).ceil();
           final current = page.clamp(0, pages - 1);

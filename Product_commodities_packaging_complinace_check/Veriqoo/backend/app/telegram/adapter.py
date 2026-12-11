@@ -57,12 +57,33 @@ class TelegramBotAdapter:
         inspection_service: InspectionService,
         execution_service: InspectionExecutionService | None = None,
         identity_provider: TelegramIdentityProvider | None = None,
+        account_linking_service: Any | None = None,
     ) -> None:
         self.inspection_service = inspection_service
         self.execution_service = execution_service or InspectionExecutionService(inspection_service=inspection_service)
         self.identity_provider = identity_provider or DeterministicTelegramIdentityProvider()
+        self.account_linking_service = account_linking_service
         self._conversations: dict[int, TelegramConversation] = {}
         self._lock = threading.RLock()
+
+    def _resolve_user(self, identity: TelegramUserIdentity) -> AuthenticatedUser:
+        """Resolve authenticated Veriqoo user, preferring active Telegram account link if configured."""
+        if self.account_linking_service is not None:
+            try:
+                link = self.account_linking_service.get_linked_user(identity.telegram_user_id)
+                if link is not None and link.is_active:
+                    return AuthenticatedUser(
+                        user_id=link.supabase_user_id,
+                        email=f"linked_{identity.telegram_user_id}@veriqoo.ai",
+                        role="authenticated",
+                        claims={
+                            "sub": link.supabase_user_id,
+                            "telegram_user_id": identity.telegram_user_id,
+                        },
+                    )
+            except Exception as exc:
+                logger.warning("Account link lookup failed; falling back to identity provider: %s", exc)
+        return self.identity_provider.get_authenticated_user(identity)
 
     def _get_conversation(self, identity: TelegramUserIdentity) -> TelegramConversation:
         """Get or initialize conversation state for a chat."""
@@ -99,6 +120,46 @@ class TelegramBotAdapter:
         lang = self._get_conversation_lang(conv)
         return format_help_message(lang=lang)
 
+    def handle_link(self, identity: TelegramUserIdentity) -> str:
+        """Handle /link command: issue a one-time account linking challenge token."""
+        if self.account_linking_service is None:
+            return (
+                "🔗 Account linking is not configured on this bot instance.\n"
+                "You can still start an inspection directly with /new."
+            )
+        try:
+            existing = self.account_linking_service.get_linked_user(identity.telegram_user_id)
+            if existing is not None and existing.is_active:
+                return (
+                    f"✅ Your Telegram account is already linked to Veriqoo user `{existing.supabase_user_id}`.\n\n"
+                    "Send /unlink if you wish to disconnect it."
+                )
+            raw_token, expires_at = self.account_linking_service.create_link_challenge(
+                telegram_user_id=identity.telegram_user_id,
+            )
+            return (
+                "🔗 *Link Your Veriqoo Account*\n\n"
+                "Submit this one-time token in the Veriqoo app (`POST /api/v1/telegram/link/consume`):\n"
+                f"`{raw_token}`\n\n"
+                f"⏳ Expires at `{expires_at.strftime('%H:%M:%S UTC')}`."
+            )
+        except Exception as exc:
+            logger.exception("Failed to issue Telegram link challenge: %s", exc)
+            return format_safe_error("INTERNAL_ERROR", str(exc))
+
+    def handle_unlink(self, identity: TelegramUserIdentity) -> str:
+        """Handle /unlink command: revoke an active Veriqoo account link."""
+        if self.account_linking_service is None:
+            return "ℹ️ Account linking is not configured on this bot instance."
+        try:
+            revoked = self.account_linking_service.unlink_account(identity.telegram_user_id)
+            if revoked:
+                return "🔓 Your Telegram account has been unlinked from your Veriqoo account."
+            return "ℹ️ Your Telegram account is not currently linked to any Veriqoo account."
+        except Exception as exc:
+            logger.exception("Failed to unlink Telegram account: %s", exc)
+            return format_safe_error("INTERNAL_ERROR", str(exc))
+
     def handle_lang(self, identity: TelegramUserIdentity, lang_code: str | None = None) -> str:
         """Handle /lang command to view or switch active language preference."""
         conv = self._get_conversation(identity)
@@ -125,7 +186,7 @@ class TelegramBotAdapter:
     ) -> str:
         """Handle /new command: create a new inspection session."""
         conv = self._get_conversation(identity)
-        user = self.identity_provider.get_authenticated_user(identity)
+        user = self._resolve_user(identity)
 
         with self._lock:
             # Check if active inspection is already in COLLECTING state
@@ -175,7 +236,7 @@ class TelegramBotAdapter:
     ) -> str:
         """Handle receiving a photo from a Telegram user."""
         conv = self._get_conversation(identity)
-        user = self.identity_provider.get_authenticated_user(identity)
+        user = self._resolve_user(identity)
 
         if not conv.active_inspection_id:
             return "🔍 No active inspection session. Send /new to start one."
@@ -230,7 +291,7 @@ class TelegramBotAdapter:
     def handle_run(self, identity: TelegramUserIdentity) -> str:
         """Handle /run command: schedule background verification."""
         conv = self._get_conversation(identity)
-        user = self.identity_provider.get_authenticated_user(identity)
+        user = self._resolve_user(identity)
 
         if not conv.active_inspection_id:
             return "🔍 No active inspection session. Send /new to start one."
@@ -276,7 +337,7 @@ class TelegramBotAdapter:
         """Handle /status command: query current persistent inspection status."""
         conv = self._get_conversation(identity)
         lang = self._get_conversation_lang(conv)
-        user = self.identity_provider.get_authenticated_user(identity)
+        user = self._resolve_user(identity)
 
         if not conv.active_inspection_id:
             return "🔍 No active inspection session. Send /new to start one."
@@ -299,7 +360,7 @@ class TelegramBotAdapter:
         """Handle /report command: retrieve final verification report."""
         conv = self._get_conversation(identity)
         lang = self._get_conversation_lang(conv)
-        user = self.identity_provider.get_authenticated_user(identity)
+        user = self._resolve_user(identity)
 
         if not conv.active_inspection_id:
             return "🔍 No active inspection session. Send /new to start one."

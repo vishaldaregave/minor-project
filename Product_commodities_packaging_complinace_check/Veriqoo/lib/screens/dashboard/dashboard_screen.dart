@@ -19,7 +19,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    print('DASHBOARD SCREEN LOADED');
+    debugPrint('DASHBOARD SCREEN LOADED');
     _dashboardFuture = _loadDashboard();
   }
 
@@ -272,7 +272,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    print('DASHBOARD BUILD');
+    debugPrint('DASHBOARD BUILD');
     return Scaffold(
       backgroundColor: const Color(0xFFD9E8F6),
       body: FutureBuilder<_DashboardData>(

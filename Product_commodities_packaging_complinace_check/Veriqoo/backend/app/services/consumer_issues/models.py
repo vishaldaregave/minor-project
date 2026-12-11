@@ -54,12 +54,14 @@ class ConsumerIssue:
     assigned_at: datetime | None = None
     assigned_by: str | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.created_at and self.created_at.tzinfo is None:
             self.created_at = self.created_at.replace(tzinfo=timezone.utc)
-        if self.updated_at and self.updated_at.tzinfo is None:
+        if self.updated_at is None:
+            self.updated_at = self.created_at
+        elif self.updated_at.tzinfo is None:
             self.updated_at = self.updated_at.replace(tzinfo=timezone.utc)
         if self.jurisdiction_verified_at and self.jurisdiction_verified_at.tzinfo is None:
             self.jurisdiction_verified_at = self.jurisdiction_verified_at.replace(tzinfo=timezone.utc)
