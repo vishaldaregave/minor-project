@@ -3,5 +3,9 @@ cd /d "%~dp0"
 echo ==========================================================
 echo Starting Veriqoo Flutter Web with LabelLens in Chrome...
 echo ==========================================================
-"C:\Users\vishal\flutter\bin\flutter.bat" run -d chrome
+if exist ".env" (
+  "C:\Users\vishal\flutter\bin\flutter.bat" run -d chrome --dart-define-from-file=.env
+) else (
+  "C:\Users\vishal\flutter\bin\flutter.bat" run -d chrome
+)
 pause
