@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/services/compliance_analysis.dart';
 import 'package:flutter_application_1/services/consumer_issue_api_service.dart';
+import '../../theme/veriqo_theme.dart';
+import '../../widgets/status_chip.dart';
 
 /// Modal dialog allowing consumers to report Legal Metrology violations to the backend.
 class ReportViolationDialog extends StatefulWidget {
@@ -47,7 +49,6 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
     _apiService = widget.apiService ?? ConsumerIssueApiService();
     _activeInspectionId = widget.inspectionId;
 
-    // Infer preselected issue type from detected issues if available
     if (widget.analysis.possibleIssues.isNotEmpty) {
       final firstIssue = widget.analysis.possibleIssues.first.title.toLowerCase();
       if (firstIssue.contains('mrp') || firstIssue.contains('price')) {
@@ -113,9 +114,6 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
     });
 
     try {
-      // 1. Ensure a server inspection session exists for foreign-key validation.
-      // Re-use _activeInspectionId across retry attempts to avoid minting redundant
-      // inspection containers and preserve idempotency & duplicate checks.
       String targetInspectionId = _activeInspectionId ?? '';
       if (targetInspectionId.isEmpty) {
         targetInspectionId = await _apiService.ensureInspectionSession(
@@ -140,7 +138,6 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
         _activeInspectionId = targetInspectionId;
       }
 
-      // 2. Submit the verified issue report to FastAPI backend
       final report = await _apiService.submitIssue(
         inspectionId: targetInspectionId,
         issueType: _selectedIssueType,
@@ -180,23 +177,28 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.hairline),
+      ),
+      backgroundColor: c.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 540),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: _submittedReport != null
-              ? _buildSuccessView(_submittedReport!)
-              : _buildFormView(),
+              ? _buildSuccessView(context, _submittedReport!)
+              : _buildFormView(context),
         ),
       ),
     );
   }
 
-  Widget _buildFormView() {
+  Widget _buildFormView(BuildContext context) {
+    final c = context.appColors;
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -207,171 +209,185 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFDECEA),
-                  borderRadius: BorderRadius.circular(12),
+                  color: c.violationContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.input),
                 ),
-                child: const Icon(Icons.gavel_rounded, color: Color(0xFFC53030), size: 24),
+                child: Icon(Icons.gavel_outlined, color: c.violation, size: 22),
               ),
-              const SizedBox(width: 14),
-              const Expanded(
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Report Violation',
-                      style: TextStyle(
+                      style: AppTypography.display(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF183B32),
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       'Legal Metrology Department Complaint',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                      style: AppTypography.ui(fontSize: 12.5, color: c.ink3),
                     ),
                   ],
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: Colors.grey),
+                icon: Icon(Icons.close_rounded, color: c.ink2),
                 onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpacing.lg),
 
-          // Error Banner
           if (_errorMessage != null) ...[
             Container(
               key: const Key('report_error_banner'),
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEA),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFF5C6CB)),
+                color: c.violationContainer,
+                borderRadius: BorderRadius.circular(AppRadius.input),
+                border: Border.all(color: c.violation.withValues(alpha: 0.35)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.error_outline_rounded, color: Color(0xFFC53030), size: 20),
-                  const SizedBox(width: 10),
+                  StatusGlyph(
+                    kind: StatusKind.violation,
+                    color: c.violation,
+                    innerColor: c.violationContainer,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(fontSize: 13, color: Color(0xFF721C24)),
+                      style: AppTypography.ui(
+                        fontSize: 13.5,
+                        color: c.onViolationContainer,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.md),
           ],
 
-          // Inspection Reference
           Text(
             'Target Product: ${widget.analysis.productName.isNotEmpty ? widget.analysis.productName : "Packaged Commodity"}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF4B5563)),
+            style: AppTypography.ui(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: c.ink2,
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
 
-          // Issue Type Dropdown
-          const Text(
+          Text(
             'Violation Category',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+            style: AppTypography.ui(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: c.ink,
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           DropdownButtonFormField<String>(
             key: const Key('issue_type_dropdown'),
             isExpanded: true,
             initialValue: _selectedIssueType,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            ),
             items: _issueTypeLabels.entries
-                .map((e) => DropdownMenuItem(
-                      value: e.key,
-                      child: Text(
-                        e.value,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ))
+                .map(
+                  (e) => DropdownMenuItem(
+                    value: e.key,
+                    child: Text(
+                      e.value,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.ui(fontSize: 13.5, color: c.ink),
+                    ),
+                  ),
+                )
                 .toList(),
-            onChanged: _isSubmitting ? null : (v) => setState(() => _selectedIssueType = v ?? 'MISLEADING_LABEL'),
+            onChanged: _isSubmitting
+                ? null
+                : (v) => setState(() => _selectedIssueType = v ?? 'MISLEADING_LABEL'),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
 
-          // Title Input
-          const Text(
+          Text(
             'Summary Title',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+            style: AppTypography.ui(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: c.ink,
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           TextField(
             key: const Key('issue_title_input'),
             controller: _titleController,
             enabled: !_isSubmitting,
-            decoration: InputDecoration(
+            style: AppTypography.ui(fontSize: 14, color: c.ink),
+            decoration: const InputDecoration(
               hintText: 'e.g. Missing MRP on packaged snack',
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
 
-          // Description Input
-          const Text(
+          Text(
             'Detailed Description',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1F2937)),
+            style: AppTypography.ui(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: c.ink,
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           TextField(
             key: const Key('issue_description_input'),
             controller: _descriptionController,
             enabled: !_isSubmitting,
             maxLines: 4,
-            decoration: InputDecoration(
+            style: AppTypography.ui(fontSize: 14, color: c.ink),
+            decoration: const InputDecoration(
               hintText: 'Explain the non-compliance observed on the packaging...',
-              contentPadding: const EdgeInsets.all(12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpacing.xl),
 
-          // Actions
           Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 10,
-            runSpacing: 10,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               TextButton(
                 onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
                 child: const Text('Cancel'),
               ),
-              ElevatedButton.icon(
+              FilledButton.icon(
                 key: const Key('submit_complaint_button'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFC53030),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.violation,
+                  foregroundColor: c.onViolationSolid,
                 ),
                 onPressed: _isSubmitting ? null : _handleSubmit,
                 icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    ? SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.onViolationSolid,
+                        ),
                       )
                     : const Icon(Icons.send_rounded, size: 18),
-                label: Text(
-                  _isSubmitting ? 'Submitting...' : 'Submit Complaint',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+                label: Text(_isSubmitting ? 'Submitting...' : 'Submit Complaint'),
               ),
             ],
           ),
@@ -380,7 +396,8 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
     );
   }
 
-  Widget _buildSuccessView(ConsumerIssueReport report) {
+  Widget _buildSuccessView(BuildContext context, ConsumerIssueReport report) {
+    final c = context.appColors;
     final isVerified = report.jurisdictionVerified;
 
     return Column(
@@ -388,59 +405,54 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: Color(0xFFEAF4EF),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: c.compliantContainer,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.check_circle_rounded, color: Color(0xFF183B32), size: 48),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Complaint Filed Successfully',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF183B32),
+          child: StatusGlyph(
+            kind: StatusKind.compliant,
+            color: c.compliant,
+            innerColor: c.compliantContainer,
+            size: 36,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Complaint Filed Successfully',
+          textAlign: TextAlign.center,
+          style: AppTypography.display(
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            color: c.ink,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
         Text(
           'Reference ID: ${report.id}',
           key: const Key('complaint_reference_id'),
-          style: const TextStyle(
+          style: AppTypography.mono(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF4B5563),
+            color: c.ink2,
           ),
         ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF1D9),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            'Status: ${report.status}',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFB86512),
-            ),
-          ),
+        const SizedBox(height: AppSpacing.sm),
+        StatusChip(
+          label: 'Status: ${report.status}',
+          kind: StatusKind.info,
+          compact: true,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
 
-        // Jurisdiction Status Card
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: isVerified ? const Color(0xFFEAF4EF) : const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(12),
+            color: isVerified ? c.compliantContainer : c.sunken,
+            borderRadius: BorderRadius.circular(AppRadius.input),
             border: Border.all(
-              color: isVerified ? const Color(0xFFA7D5C0) : const Color(0xFFE5E7EB),
+              color: isVerified ? c.compliant.withValues(alpha: 0.35) : c.hairline,
             ),
           ),
           child: Column(
@@ -448,49 +460,49 @@ class _ReportViolationDialogState extends State<ReportViolationDialog> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    isVerified ? Icons.verified_user_rounded : Icons.info_outline_rounded,
-                    color: isVerified ? const Color(0xFF183B32) : const Color(0xFF6B7280),
-                    size: 18,
+                  StatusGlyph(
+                    kind: isVerified ? StatusKind.compliant : StatusKind.info,
+                    color: isVerified ? c.compliant : c.info,
+                    innerColor: isVerified ? c.compliantContainer : c.sunken,
+                    size: 16,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      isVerified ? 'Jurisdiction Verified' : 'Jurisdiction Pending Verification',
-                      style: TextStyle(
-                        fontSize: 13,
+                      isVerified
+                          ? 'Jurisdiction Verified'
+                          : 'Jurisdiction Pending Verification',
+                      style: AppTypography.ui(
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: isVerified ? const Color(0xFF183B32) : const Color(0xFF374151),
+                        color: isVerified ? c.onCompliantContainer : c.ink,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 isVerified
                     ? 'Routed to ${report.department} Department (${report.stateCode ?? ""} / ${report.districtCode ?? ""}).'
                     : 'Your complaint has been securely submitted. It will be routed to the appropriate Legal Metrology enforcement queue once retail premises jurisdiction is verified.',
                 key: const Key('jurisdiction_status_text'),
-                style: const TextStyle(fontSize: 12, color: Color(0xFF4B5563)),
+                style: AppTypography.ui(
+                  fontSize: 12.5,
+                  color: isVerified ? c.onCompliantContainer : c.ink2,
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.xl),
 
         SizedBox(
           width: double.infinity,
-          height: 48,
-          child: ElevatedButton(
+          child: FilledButton(
             key: const Key('dismiss_success_button'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF183B32),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
             onPressed: () => Navigator.of(context).pop(report),
-            child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: const Text('Done'),
           ),
         ),
       ],

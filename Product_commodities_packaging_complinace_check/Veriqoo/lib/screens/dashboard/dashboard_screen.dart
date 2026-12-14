@@ -1,9 +1,16 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../theme/veriqo_theme.dart';
+import '../../widgets/kpi_tile.dart';
+import '../../widgets/officer_tag.dart';
+import '../../widgets/section_header.dart';
+import '../../widgets/state_views.dart';
+import '../../widgets/status_chip.dart';
 import 'inspection_details_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -15,12 +22,21 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<_DashboardData> _dashboardFuture;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    print('DASHBOARD SCREEN LOADED');
     _dashboardFuture = _loadDashboard();
+    _searchController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<_DashboardData> _loadDashboard() async {
@@ -42,10 +58,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         inspections: results[3] as List<Map<String, dynamic>>,
         trend: analytics.trend,
         topViolations: analytics.topViolations,
+        isOfflineFallback: false,
       );
     } catch (error, stackTrace) {
       developer.log(
-        'Supabase offline or unconfigured for authority dashboard: . Using local dataset.',
+        'Supabase offline or unconfigured for authority dashboard. Using local dataset.',
         name: 'authority_dashboard',
         error: error,
         stackTrace: stackTrace,
@@ -60,6 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       total: 18,
       compliant: 14,
       violations: 4,
+      isOfflineFallback: true,
       inspections: [
         {
           'product_name': 'Organic Mountain Forest Honey 500g',
@@ -112,157 +130,96 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _TrendPoint(day: now, rate: 77),
       ],
       topViolations: const [
-        _IssueCount(title: 'Rule 6(1)(h): Customer care contact info missing or incomplete', count: 3),
-        _IssueCount(title: 'Rule 7: MRP & Net Qty minimum font height non-compliance', count: 2),
-        _IssueCount(title: 'Rule 6(1)(d): Month & year of manufacture/packing omitted', count: 1),
+        _IssueCount(
+          title: 'Rule 6(1)(h): Customer care contact info missing or incomplete',
+          count: 3,
+        ),
+        _IssueCount(
+          title: 'Rule 7: MRP & Net Qty minimum font height non-compliance',
+          count: 2,
+        ),
+        _IssueCount(
+          title: 'Rule 6(1)(d): Month & year of manufacture/packing omitted',
+          count: 1,
+        ),
       ],
     );
   }
 
   Future<int> _count(SupabaseClient client, {bool? compliant}) async {
-    final label = compliant == null
-        ? 'total'
-        : compliant
-        ? 'compliant'
-        : 'non-compliant';
-    try {
-      debugPrint('DASHBOARD: query started ($label count)');
-      var query = client.from('inspections').select('product_name');
-      if (compliant != null) query = query.eq('is_compliant', compliant);
-      final response = await query.count(CountOption.exact);
-      debugPrint(
-        'DASHBOARD: records received = ${response.count} ($label count)',
-      );
-      debugPrint(
-        'DASHBOARD: first record = count query ($label: ${response.count})',
-      );
-      debugPrint(
-        '[DashboardScreen] $label inspections query result count: ${response.count}',
-      );
-      return response.count;
-    } on PostgrestException catch (error, stackTrace) {
-      debugPrint('DASHBOARD: query error = $error');
-      debugPrint(
-        '[DashboardScreen] $label inspections PostgrestException: '
-        '${error.message} (code: ${error.code}, details: ${error.details}, hint: ${error.hint})',
-      );
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    } catch (error, stackTrace) {
-      debugPrint('DASHBOARD: query error = $error');
-      debugPrint('[DashboardScreen] $label inspections query error: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    }
+    var query = client.from('inspections').select('product_name');
+    if (compliant != null) query = query.eq('is_compliant', compliant);
+    final response = await query.count(CountOption.exact);
+    return response.count;
   }
 
   Future<List<Map<String, dynamic>>> _recent(SupabaseClient client) async {
-    try {
-      debugPrint('DASHBOARD: query started (latest inspections)');
-      final response = await client
-          .from('inspections')
-          .select(
-            'product_name, mrp, net_quantity, manufacturer, address, '
-            'packing_date, customer_care, ai_report, image_url, inspected_at, '
-            'is_compliant, missing_information, possible_issues',
-          )
-          .order('inspected_at', ascending: false)
-          .limit(50);
-      final inspections = List<Map<String, dynamic>>.from(response);
-      debugPrint(
-        '[DashboardScreen] recent inspections query result count: ${inspections.length}',
-      );
-      debugPrint('DASHBOARD: records received = ${inspections.length}');
-      debugPrint(
-        'DASHBOARD: first record = ${inspections.isEmpty ? '<none>' : inspections.first}',
-      );
-      return inspections;
-    } on PostgrestException catch (error, stackTrace) {
-      debugPrint('DASHBOARD: query error = $error');
-      debugPrint(
-        '[DashboardScreen] recent inspections PostgrestException: '
-        '${error.message} (code: ${error.code}, details: ${error.details}, hint: ${error.hint})',
-      );
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    } catch (error, stackTrace) {
-      debugPrint('DASHBOARD: query error = $error');
-      debugPrint('[DashboardScreen] recent inspections query error: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    }
+    final response = await client
+        .from('inspections')
+        .select(
+          'product_name, mrp, net_quantity, manufacturer, address, '
+          'packing_date, customer_care, ai_report, image_url, inspected_at, '
+          'is_compliant, missing_information, possible_issues',
+        )
+        .order('inspected_at', ascending: false)
+        .limit(50);
+    return List<Map<String, dynamic>>.from(response);
   }
 
   Future<_AnalyticsData> _analytics(SupabaseClient client) async {
-    try {
-      final cutoff = DateTime.now()
-          .toUtc()
-          .subtract(const Duration(days: 30))
-          .toIso8601String();
-      debugPrint('DASHBOARD: query started (analytics)');
-      final response = await client
-          .from('inspections')
-          .select('inspected_at, is_compliant, possible_issues')
-          .gte('inspected_at', cutoff)
-          .order('inspected_at', ascending: true);
-      final records = List<Map<String, dynamic>>.from(response);
-      debugPrint('DASHBOARD: records received = ${records.length} (analytics)');
-      debugPrint(
-        'DASHBOARD: first record = ${records.isEmpty ? '<none>' : records.first}',
-      );
+    final cutoff = DateTime.now()
+        .toUtc()
+        .subtract(const Duration(days: 30))
+        .toIso8601String();
+    final response = await client
+        .from('inspections')
+        .select('inspected_at, is_compliant, possible_issues')
+        .gte('inspected_at', cutoff)
+        .order('inspected_at', ascending: true);
+    final records = List<Map<String, dynamic>>.from(response);
 
-      final dailyTotals = <DateTime, int>{};
-      final dailyCompliant = <DateTime, int>{};
-      final issueCounts = <String, _IssueCount>{};
-      for (final record in records) {
-        final inspectedAt = DateTime.tryParse(
-          record['inspected_at']?.toString() ?? '',
+    final dailyTotals = <DateTime, int>{};
+    final dailyCompliant = <DateTime, int>{};
+    final issueCounts = <String, _IssueCount>{};
+    for (final record in records) {
+      final inspectedAt = DateTime.tryParse(
+        record['inspected_at']?.toString() ?? '',
+      );
+      if (inspectedAt != null) {
+        final day = DateTime.utc(
+          inspectedAt.year,
+          inspectedAt.month,
+          inspectedAt.day,
         );
-        if (inspectedAt != null) {
-          final day = DateTime.utc(
-            inspectedAt.year,
-            inspectedAt.month,
-            inspectedAt.day,
-          );
-          dailyTotals[day] = (dailyTotals[day] ?? 0) + 1;
-          if (record['is_compliant'] == true) {
-            dailyCompliant[day] = (dailyCompliant[day] ?? 0) + 1;
-          }
-        }
-        for (final title in _issueTitles(record['possible_issues'])) {
-          final key = title.toLowerCase();
-          final current = issueCounts[key];
-          issueCounts[key] = _IssueCount(
-            title: current?.title ?? title,
-            count: (current?.count ?? 0) + 1,
-          );
+        dailyTotals[day] = (dailyTotals[day] ?? 0) + 1;
+        if (record['is_compliant'] == true) {
+          dailyCompliant[day] = (dailyCompliant[day] ?? 0) + 1;
         }
       }
-
-      final trend = dailyTotals.entries
-          .map(
-            (entry) => _TrendPoint(
-              day: entry.key,
-              rate: ((dailyCompliant[entry.key] ?? 0) / entry.value * 100)
-                  .round(),
-            ),
-          )
-          .toList();
-      final topViolations = issueCounts.values.toList()
-        ..sort((a, b) => b.count.compareTo(a.count));
-      return _AnalyticsData(
-        trend: trend,
-        topViolations: topViolations.take(4).toList(),
-      );
-    } on PostgrestException catch (error, stackTrace) {
-      debugPrint('DASHBOARD: query error = $error');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    } catch (error, stackTrace) {
-      debugPrint('DASHBOARD: query error = $error');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
+      for (final title in _issueTitles(record['possible_issues'])) {
+        final key = title.toLowerCase();
+        final current = issueCounts[key];
+        issueCounts[key] = _IssueCount(
+          title: current?.title ?? title,
+          count: (current?.count ?? 0) + 1,
+        );
+      }
     }
+
+    final trend = dailyTotals.entries
+        .map(
+          (entry) => _TrendPoint(
+            day: entry.key,
+            rate: ((dailyCompliant[entry.key] ?? 0) / entry.value * 100).round(),
+          ),
+        )
+        .toList();
+    final topViolations = issueCounts.values.toList()
+      ..sort((a, b) => b.count.compareTo(a.count));
+    return _AnalyticsData(
+      trend: trend,
+      topViolations: topViolations.take(4).toList(),
+    );
   }
 
   Future<void> _refresh() async {
@@ -272,19 +229,58 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    print('DASHBOARD BUILD');
+    final c = context.appColors;
     return Scaffold(
-      backgroundColor: const Color(0xFFD9E8F6),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Flexible(
+              child: Text(
+                'Authority Console',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            SizedBox(width: AppSpacing.sm),
+            OfficerTag(),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: _refresh,
+            tooltip: 'Refresh console',
+            icon: Icon(Icons.refresh_outlined, color: c.ink2),
+          ),
+        ],
+      ),
       body: FutureBuilder<_DashboardData>(
         future: _dashboardFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              snapshot.data == null) {
+            return ListView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              children: const [
+                SkeletonList(itemCount: 2),
+                SizedBox(height: AppSpacing.md),
+                SkeletonList(itemCount: 4),
+              ],
+            );
           }
           if (snapshot.hasError) {
-            return _ErrorState(error: snapshot.error!, onRetry: _refresh);
+            return Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ErrorState(
+                title: 'Unable to load Authority Console',
+                message: snapshot.error.toString(),
+                onRetry: _refresh,
+              ),
+            );
           }
-          return _DashboardView(data: snapshot.data!);
+          return _DashboardView(
+            data: snapshot.data!,
+            searchController: _searchController,
+            onRefresh: _refresh,
+          );
         },
       ),
     );
@@ -299,13 +295,17 @@ class _DashboardData {
     required this.inspections,
     required this.trend,
     required this.topViolations,
+    this.isOfflineFallback = false,
   });
+
   final int total;
   final int compliant;
   final int violations;
   final List<Map<String, dynamic>> inspections;
   final List<_TrendPoint> trend;
   final List<_IssueCount> topViolations;
+  final bool isOfflineFallback;
+
   int get rate => total == 0 ? 0 : (compliant / total * 100).round();
 }
 
@@ -328,810 +328,344 @@ class _IssueCount {
 }
 
 class _DashboardView extends StatelessWidget {
-  const _DashboardView({required this.data});
+  const _DashboardView({
+    required this.data,
+    required this.searchController,
+    required this.onRefresh,
+  });
+
   final _DashboardData data;
+  final TextEditingController searchController;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
+    final query = searchController.text.trim().toLowerCase();
+    final filteredInspections = query.isEmpty
+        ? data.inspections
+        : data.inspections.where((item) {
+            final name = (item['product_name']?.toString() ?? '').toLowerCase();
+            final maker = (item['manufacturer']?.toString() ?? '').toLowerCase();
+            return name.contains(query) || maker.contains(query);
+          }).toList();
+
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1440),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xFFD9E8F6),
-                borderRadius: BorderRadius.circular(18),
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: RefreshIndicator(
+            color: c.brand,
+            onRefresh: onRefresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xxl,
               ),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
-                children: [
-                  const _TopBar(),
-                  const SizedBox(height: 14),
-                  const _Greeting(),
-                  const SizedBox(height: 14),
-                  _Stats(data: data),
-                  const SizedBox(height: 14),
-                  _Analytics(data: data),
-                  const SizedBox(height: 14),
-                  _LowerPanels(data: data),
-                  const SizedBox(height: 14),
-                  _RecentTable(data: data),
+              children: [
+                const AuthorityTabStrip(active: AuthoritySection.overview),
+                const SizedBox(height: AppSpacing.md),
+
+                if (data.isOfflineFallback) ...[
+                  const OfflineBanner(
+                    message: 'Offline mode: showing local enforcement dataset.',
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                 ],
-              ),
+
+                // HERO KPI (OVERALL COMPLIANCE) + 2-COLUMN KPI GRID
+                KpiTile(
+                  isHero: true,
+                  label: 'Overall Compliance Rate',
+                  value: '${data.rate}%',
+                  caption: '${data.compliant} of ${data.total} audited products',
+                  delta: data.trend.length >= 2
+                      ? '${data.trend.last.rate - data.trend.first.rate >= 0 ? '+' : ''}${data.trend.last.rate - data.trend.first.rate}% 30d'
+                      : '30d',
+                  valueColor: c.brand,
+                  deltaColor: c.brand,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: KpiTile(
+                        label: 'Products Scanned',
+                        value: _format(data.total),
+                        caption: 'records',
+                        onTap: () => Navigator.of(context).pushNamed('/products'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: KpiTile(
+                        label: 'Violations Flagged',
+                        value: _format(data.violations),
+                        caption: 'non-compliant',
+                        valueColor: data.violations > 0 ? c.violation : c.ink,
+                        onTap: () => Navigator.of(context).pushNamed('/inspections'),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+
+                // TREND CHART (fl_chart) + COMPLIANCE RISK DONUT
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final trendCard = _TrendCard(trend: data.trend);
+                    final riskCard = _RiskDonutCard(data: data);
+                    if (constraints.maxWidth < 720) {
+                      return Column(
+                        children: [
+                          trendCard,
+                          const SizedBox(height: AppSpacing.md),
+                          riskCard,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 3, child: trendCard),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(flex: 2, child: riskCard),
+                      ],
+                    );
+                  },
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+
+                // TOP VIOLATIONS (HORIZONTAL BARS)
+                _TopViolationsCard(topViolations: data.topViolations),
+
+                const SizedBox(height: AppSpacing.lg),
+
+                // RECENT SCANS TABLE-AS-LIST
+                SectionHeader(
+                  title: 'Recent Inspections',
+                  actionLabel: 'View all',
+                  onAction: () => Navigator.of(context).pushNamed('/inspections'),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                TextField(
+                  controller: searchController,
+                  style: AppTypography.ui(fontSize: 14, color: c.ink),
+                  decoration: InputDecoration(
+                    hintText: 'Filter recent scans by product or manufacturer...',
+                    prefixIcon: Icon(Icons.search_outlined, size: 19, color: c.ink3),
+                    suffixIcon: searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.clear_rounded, size: 18, color: c.ink3),
+                            onPressed: searchController.clear,
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+
+                if (filteredInspections.isEmpty)
+                  EmptyState(
+                    icon: Icons.assignment_outlined,
+                    title: query.isNotEmpty ? 'No matching scans' : 'No inspections yet',
+                    message: query.isNotEmpty
+                        ? 'Try another product or manufacturer name.'
+                        : 'Scanned products will appear here.',
+                  )
+                else
+                  VeriqoPanel(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < filteredInspections.take(8).length; i++) ...[
+                          if (i > 0) Divider(height: 1, color: c.hairline),
+                          _DenseInspectionRow(item: filteredInspections[i]),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                Navigator.of(context).pushReplacementNamed('/');
-              }
-            },
-            tooltip: 'Back to Home',
-            icon: const Icon(Icons.arrow_back_rounded, size: 20, color: Color(0xFF17201D)),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 32),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.square_rounded, color: Color(0xFF6251EF), size: 18),
-          const SizedBox(width: 6),
-          const Text(
-            'VERIQO',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _Nav(
-                    label: 'Dashboard',
-                    active: true,
-                    onTap: () => Navigator.of(context).pushReplacementNamed('/dashboard'),
-                  ),
-                  _Nav(
-                    label: 'Authority Cases',
-                    onTap: () => Navigator.of(context).pushReplacementNamed('/authority/cases'),
-                  ),
-                  _Nav(
-                    label: 'Products',
-                    onTap: () => Navigator.of(context).pushReplacementNamed('/products'),
-                  ),
-                  _Nav(
-                    label: 'Inspections',
-                    onTap: () => Navigator.of(context).pushReplacementNamed('/inspections'),
-                  ),
-                  _Nav(
-                    label: 'Food Safety',
-                    onTap: () => Navigator.of(context).pushNamed('/food-safety'),
-                  ),
-                  _Nav(
-                    label: 'Consumer Home',
-                    onTap: () => Navigator.of(context).pushReplacementNamed('/'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: () {},
-            tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none_rounded, size: 17),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 32),
-          ),
-          const SizedBox(width: 4),
-          const CircleAvatar(
-            radius: 10,
-            backgroundColor: Color(0xFF183B32),
-            child: Icon(Icons.person, size: 13, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Nav extends StatelessWidget {
-  const _Nav({required this.label, this.active = false, this.onTap});
-  final String label;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 18),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: active
-            ? BoxDecoration(
-                color: const Color(0xFFE8F0FF),
-                border: Border.all(color: const Color(0xFF80A9FF)),
-                borderRadius: BorderRadius.circular(4),
-              )
-            : null,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            color: active ? const Color(0xFF2964D8) : const Color(0xFF344054),
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Greeting extends StatelessWidget {
-  const _Greeting();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      const Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Good morning, Inspector!',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF16243A),
-              ),
-            ),
-            SizedBox(height: 3),
-            Text(
-              'Monitor product compliance and enforcement activity under Legal Metrology PC Rules, 2011.',
-              style: TextStyle(fontSize: 9, color: Color(0xFF53647A)),
-            ),
-          ],
-        ),
-      ),
-      SizedBox(
-        width: 220,
-        height: 32,
-        child: TextField(
-          decoration: InputDecoration(
-            hintText: 'Search products...',
-            hintStyle: const TextStyle(fontSize: 9, color: Color(0xFF9AA7B8)),
-            prefixIcon: const Icon(
-              Icons.search,
-              size: 15,
-              color: Color(0xFF9AA7B8),
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: EdgeInsets.zero,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(5),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(width: 10),
-      SizedBox(
-        height: 32,
-        child: FilledButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.add, size: 13),
-          label: const Text('New Inspection', style: TextStyle(fontSize: 9)),
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF17283E),
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-class _Stats extends StatelessWidget {
-  const _Stats({required this.data});
-  final _DashboardData data;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth >= 850
-          ? (constraints.maxWidth - 30) / 4
-          : (constraints.maxWidth - 10) / 2;
-      return Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          _Stat(
-            label: 'Products Scanned',
-            value: _format(data.total),
-            trend: '${data.total}',
-            trendCaption: 'records',
-            color: const Color(0xFF1D9B5C),
-            width: width,
-          ),
-          _Stat(
-            label: 'Compliant Products',
-            value: _format(data.compliant),
-            trend: '${data.rate}%',
-            trendCaption: 'of total',
-            color: const Color(0xFFC07B18),
-            width: width,
-          ),
-          _Stat(
-            label: 'Violations Detected',
-            value: _format(data.violations),
-            trend: '${data.violations}',
-            trendCaption: 'records',
-            color: const Color(0xFFD34E55),
-            width: width,
-          ),
-          _Stat(
-            label: 'Inspections Completed',
-            value: _format(data.total),
-            trend: '${data.total}',
-            trendCaption: 'records',
-            color: const Color(0xFF1D9B5C),
-            width: width,
-          ),
-        ],
-      );
-    },
-  );
 
   static String _format(int value) => value.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (match) => ',',
-  );
+        RegExp(r'\B(?=(\d{3})+(?!\d))'),
+        (match) => ',',
+      );
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.label,
-    required this.value,
-    required this.trend,
-    required this.trendCaption,
-    required this.color,
-    required this.width,
-  });
-  final String label;
-  final String value;
-  final String trend;
-  final String trendCaption;
-  final Color color;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    child: _Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 9, color: Color(0xFF344054)),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF172033),
-            ),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Text(
-                trend,
-                style: TextStyle(
-                  fontSize: 8,
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                trendCaption,
-                style: TextStyle(fontSize: 8, color: Color(0xFF9AA7B8)),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _Analytics extends StatelessWidget {
-  const _Analytics({required this.data});
-  final _DashboardData data;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final chart = _Trend(data: data);
-      final risk = _Risk(data: data);
-      return constraints.maxWidth < 680
-          ? Column(children: [chart, const SizedBox(height: 12), risk])
-          : Row(
-              children: [
-                Expanded(flex: 2, child: chart),
-                const SizedBox(width: 12),
-                Expanded(child: risk),
-              ],
-            );
-    },
-  );
-}
-
-class _Trend extends StatelessWidget {
-  const _Trend({required this.data});
-  final _DashboardData data;
-
-  static int _averageTrend(List<_TrendPoint> points) =>
-      (points.map((point) => point.rate).reduce((a, b) => a + b) /
-              points.length)
-          .round();
-
-  @override
-  Widget build(BuildContext context) => _Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Compliance Trend',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF172033),
-          ),
-        ),
-        Text(
-          data.trend.isEmpty
-              ? 'No inspection data | Last 30 days'
-              : '${_averageTrend(data.trend)}% Average Compliance | Last 30 days',
-          style: const TextStyle(fontSize: 8, color: Color(0xFF8090A4)),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 88,
-          child: CustomPaint(
-            painter: _TrendPainter(points: data.trend),
-            child: const SizedBox.expand(),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _TrendPainter extends CustomPainter {
-  const _TrendPainter({required this.points});
-  final List<_TrendPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF7F9FB));
-    const left = 30.0, right = 8.0, top = 8.0, bottom = 20.0;
-    final w = size.width - left - right;
-    final h = size.height - top - bottom;
-    final grid = Paint()..color = const Color(0xFFDDE5EC)..strokeWidth = 1;
-    for (var i = 0; i <= 4; i++) {
-      final y = top + h * i / 4;
-      canvas.drawLine(Offset(left, y), Offset(size.width - right, y), grid);
-      _paintText(canvas, const ['100%', '75%', '50%', '25%', '0%'][i], Offset(1, y - 4));
-    }
-    if (points.isEmpty) {
-      _paintText(canvas, 'No inspection data for the last 30 days', Offset(left + 12, top + h / 2 - 5), color: const Color(0xFF8090A4), fontSize: 8);
-      return;
-    }
-    final offsets = <Offset>[];
-    for (var i = 0; i < points.length; i++) {
-      final x = points.length == 1 ? left + w / 2 : left + (i / (points.length - 1)) * w;
-      final rate = points[i].rate.clamp(0, 100);
-      offsets.add(Offset(x, top + (1 - rate / 100) * h));
-    }
-    final path = Path()..moveTo(offsets.first.dx, offsets.first.dy);
-    for (final point in offsets.skip(1)) { path.lineTo(point.dx, point.dy); }
-    canvas.drawPath(path, Paint()..color = const Color(0xFF2964D8)..strokeWidth = 2..style = PaintingStyle.stroke);
-    for (var i = 0; i < offsets.length; i++) {
-      final point = offsets[i];
-      canvas.drawCircle(point, 3, Paint()..color = const Color(0xFF2964D8));
-      canvas.drawCircle(point, 1.2, Paint()..color = Colors.white);
-      _paintText(canvas, '${points[i].rate}%', Offset(point.dx + 5, (point.dy - 15).clamp(top, size.height - 30)), color: const Color(0xFF2964D8), fontSize: 7, fontWeight: FontWeight.w700);
-    }
-    final labelCount = points.length < 4 ? points.length : 4;
-    for (var i = 0; i < labelCount; i++) {
-      final index = labelCount == 1 ? 0 : (i * (points.length - 1) / (labelCount - 1)).round();
-      final point = offsets[index];
-      final date = _formatDay(points[index].day);
-      final tp = TextPainter(text: TextSpan(text: date, style: const TextStyle(fontSize: 7, color: Color(0xFF718096))), textDirection: TextDirection.ltr)..layout();
-      tp.paint(canvas, Offset((point.dx - tp.width / 2).clamp(left, size.width - right - tp.width), size.height - 14));
-    }
-  }
-
-  String _formatDay(DateTime day) => '${day.month}/${day.day}';
-
-  void _paintText(Canvas canvas, String text, Offset offset, {Color color = const Color(0xFF9AA7B8), double fontSize = 7, FontWeight fontWeight = FontWeight.w400}) {
-    (TextPainter(text: TextSpan(text: text, style: TextStyle(fontSize: fontSize, color: color, fontWeight: fontWeight)), textDirection: TextDirection.ltr)..layout()).paint(canvas, offset);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrendPainter oldDelegate) => oldDelegate.points != points;
-}
-
-class _Risk extends StatelessWidget {
-  const _Risk({required this.data});
-  final _DashboardData data;
+class _TrendCard extends StatelessWidget {
+  const _TrendCard({required this.trend});
+  final List<_TrendPoint> trend;
 
   @override
   Widget build(BuildContext context) {
-    return _Panel(
+    final c = context.appColors;
+    final avg = trend.isEmpty
+        ? 0
+        : (trend.map((p) => p.rate).reduce((a, b) => a + b) / trend.length).round();
+
+    return VeriqoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Compliance Risk',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF172033),
-            ),
-          ),
-          const SizedBox(height: 8),
           Row(
             children: [
-              SizedBox(
-                width: 108,
-                height: 108,
-                child: CustomPaint(
-                  painter: _RiskPainter(
-                    compliant: data.compliant,
-                    violations: data.violations,
+              Expanded(
+                child: Text(
+                  'Compliance Trend',
+                  style: AppTypography.ui(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Legend(
-                    color: const Color(0xFF26B962),
-                    text: '${data.rate}% COMPLIANT',
+              if (trend.length >= 2)
+                Text(
+                  '$avg% avg',
+                  style: AppTypography.mono(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.brand,
                   ),
-                  _Legend(
-                    color: const Color(0xFFE95757),
-                    text:
-                        '${data.total == 0 ? 0 : (data.violations / data.total * 100).round()}% NON-COMPLIANT',
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Last 30 days',
+            style: AppTypography.ui(fontSize: 12.5, color: c.ink3),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (trend.isEmpty)
+            Container(
+              height: 140,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.sunken,
+                borderRadius: BorderRadius.circular(AppRadius.input),
+              ),
+              child: Text(
+                'No inspection data recorded in the last 30 days.',
+                textAlign: TextAlign.center,
+                style: AppTypography.ui(fontSize: 13, color: c.ink2),
+              ),
+            )
+          else if (trend.length < 2)
+            Container(
+              height: 140,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.sunken,
+                borderRadius: BorderRadius.circular(AppRadius.input),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.show_chart_rounded, size: 24, color: c.ink3),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Not enough days yet to plot a trend',
+                    style: AppTypography.ui(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${trend.first.rate}% recorded on ${trend.first.day.day}/${trend.first.day.month}. At least 2 active days are required.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.ui(fontSize: 12, color: c.ink2),
                   ),
                 ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RiskPainter extends CustomPainter {
-  const _RiskPainter({required this.compliant, required this.violations});
-  final int compliant;
-  final int violations;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - 10;
-    final total = compliant + violations;
-    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFFE5EBF0)..style = PaintingStyle.stroke..strokeWidth = 11);
-    if (total > 0) {
-      const pi = 3.141592653589793;
-      var start = -pi / 2;
-      final compliantSweep = compliant / total * 2 * pi;
-      final violationSweep = violations / total * 2 * pi;
-      if (compliantSweep > 0) {
-        canvas.drawArc(Rect.fromCircle(center: center, radius: radius), start, compliantSweep, false, Paint()..color = const Color(0xFF26B962)..style = PaintingStyle.stroke..strokeWidth = 11..strokeCap = StrokeCap.round);
-        start += compliantSweep;
-      }
-      if (violationSweep > 0) {
-        canvas.drawArc(Rect.fromCircle(center: center, radius: radius), start, violationSweep, false, Paint()..color = const Color(0xFFE95757)..style = PaintingStyle.stroke..strokeWidth = 11..strokeCap = StrokeCap.round);
-      }
-    }
-    final rate = total == 0 ? 0 : (compliant / total * 100).round();
-    _paintCenteredText(canvas, '$rate%', center.translate(0, -7), 16, FontWeight.w700, const Color(0xFF172033));
-    _paintCenteredText(canvas, total == 0 ? 'NO DATA' : 'COMPLIANT', center.translate(0, 11), 6.5, FontWeight.w600, const Color(0xFF718096));
-  }
-
-  void _paintCenteredText(Canvas canvas, String text, Offset center, double fontSize, FontWeight fontWeight, Color color) {
-    final tp = TextPainter(text: TextSpan(text: text, style: TextStyle(fontSize: fontSize, fontWeight: fontWeight, color: color)), textDirection: TextDirection.ltr)..layout();
-    tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
-  }
-
-  @override
-  bool shouldRepaint(covariant _RiskPainter oldDelegate) => oldDelegate.compliant != compliant || oldDelegate.violations != violations;
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.text});
-  final Color color;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 9),
-    child: Row(
-      children: [
-        Container(width: 18, height: 3, color: color),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 8,
-            color: color,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _LowerPanels extends StatelessWidget {
-  const _LowerPanels({required this.data});
-  final _DashboardData data;
-  @override
-  Widget build(BuildContext context) {
-    final insights = _Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'AI Insights',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          Align(
-            alignment: Alignment.topRight,
-            child: Text(
-              data.trend.isEmpty
-                  ? 'No trend data'
-                  : 'Based on recorded inspections',
-              style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const _Insight(
-            icon: Icons.info_outline,
-            text:
-                'Most violations this month are related to missing mandatory declarations and incorrect MRP formatting.',
-          ),
-          const _Insight(
-            icon: Icons.add_circle_outline,
-            text:
-                'Recommendation: prioritize products with repeated violations.',
-          ),
-          const _Insight(
-            icon: Icons.add_circle_outline,
-            text: 'Compliance trends are calculated from recorded inspections.',
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () {},
-              child: const Text(
-                'Review Auto-Flagged Batches',
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    final violations = _Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Top Violations',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              TextButton(
-                onPressed: () {},
-                child: const Text(
-                  'View All',
-                  style: TextStyle(fontSize: 8, color: Color(0xFF2964D8)),
-                ),
-              ),
-            ],
-          ),
-          if (data.topViolations.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Text(
-                'No violation details recorded.',
-                style: TextStyle(fontSize: 9, color: Color(0xFF68716D)),
               ),
             )
           else
-            ...data.topViolations.map(
-              (issue) => _Violation(label: issue.title, count: issue.count),
-            ),
-        ],
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth < 680
-          ? Column(children: [violations, const SizedBox(height: 12), insights])
-          : Row(
-              children: [
-                Expanded(child: violations),
-                const SizedBox(width: 12),
-                Expanded(child: insights),
-              ],
-            ),
-    );
-  }
-}
-
-class _Violation extends StatelessWidget {
-  const _Violation({required this.label, required this.count});
-  final String label;
-  final int count;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 9, color: Color(0xFF344054)),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0F3F7),
-            borderRadius: BorderRadius.circular(3),
-          ),
-          child: Text(
-            '$count',
-            style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Insight extends StatelessWidget {
-  const _Insight({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 7),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 14),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(text, style: const TextStyle(fontSize: 9, height: 1.25)),
-        ),
-      ],
-    ),
-  );
-}
-
-class _RecentTable extends StatelessWidget {
-  const _RecentTable({required this.data});
-  final _DashboardData data;
-  @override
-  Widget build(BuildContext context) {
-    return _Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Recent Product Scans',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              OutlinedButton(
-                onPressed: () {},
-                child: const Text(
-                  'View All',
-                  style: TextStyle(fontSize: 8, color: Color(0xFF2964D8)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          if (data.inspections.isEmpty)
-            const _EmptyState()
-          else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: 822,
-                child: Column(
-                  children: [
-                    const _TableLine(
-                      cells: [
-                        'PRODUCT',
-                        'MRP',
-                        'TIME',
-                        'RESULT',
-                        'VIOLATIONS',
-                        'INSPECTOR',
-                        'ACTION',
-                      ],
-                      header: true,
+            SizedBox(
+              height: 160,
+              child: LineChart(
+                LineChartData(
+                  minY: 0,
+                  maxY: 100,
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: 25,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: c.hairline,
+                      strokeWidth: 1,
                     ),
-                    ...data.inspections
-                        .take(8)
-                        .map(
-                          (item) => _TableLine(
-                            cells: [
-                              _product(item),
-                              item['mrp']?.toString() ?? '-',
-                              _time(item),
-                              item['is_compliant'] == true
-                                  ? 'Compliant'
-                                  : 'Violation',
-                              '${_issueCount(item['possible_issues'])}',
-                              'Field officer',
-                              'View Report',
-                            ],
-                            result: item['is_compliant'] == true
-                                ? const Color(0xFF1D9B5C)
-                                : const Color(0xFFD34E55),
-                            onAction: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      InspectionDetailsScreen(inspection: item),
-                                ),
-                              );
-                            },
-                          ),
+                  ),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        interval: 25,
+                        reservedSize: 34,
+                        getTitlesWidget: (val, _) => Text(
+                          '${val.toInt()}%',
+                          style: AppTypography.mono(fontSize: 10, color: c.ink3),
                         ),
+                      ),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        interval: (trend.length / 3).ceilToDouble().clamp(1, 10),
+                        getTitlesWidget: (val, _) {
+                          final idx = val.toInt();
+                          if (idx < 0 || idx >= trend.length) return const SizedBox.shrink();
+                          final d = trend[idx].day;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              '${d.day}/${d.month}',
+                              style: AppTypography.mono(fontSize: 10, color: c.ink3),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: [
+                        for (int i = 0; i < trend.length; i++)
+                          FlSpot(i.toDouble(), trend[i].rate.toDouble()),
+                      ],
+                      isCurved: true,
+                      preventCurveOverShooting: true,
+                      color: c.brand,
+                      barWidth: 2.5,
+                      dotData: FlDotData(
+                        show: true,
+                        getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+                          radius: 3,
+                          color: c.brand,
+                          strokeWidth: 1.5,
+                          strokeColor: c.surface,
+                        ),
+                      ),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: c.brand.withValues(alpha: 0.12),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1140,155 +674,329 @@ class _RecentTable extends StatelessWidget {
       ),
     );
   }
-
-  static String _product(Map<String, dynamic> item) =>
-      item['product_name']?.toString() ?? 'Unnamed product';
-  static String _time(Map<String, dynamic> item) {
-    final date = DateTime.tryParse(item['inspected_at']?.toString() ?? '');
-    return date == null
-        ? '-'
-        : '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-  }
 }
 
-class _TableLine extends StatelessWidget {
-  const _TableLine({
-    required this.cells,
-    this.header = false,
-    this.result,
-    this.onAction,
-  });
-  final List<String> cells;
-  final bool header;
-  final Color? result;
-  final VoidCallback? onAction;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: const Color(0xFFE8EDF2),
-            width: header ? 1 : .7,
-          ),
-        ),
-      ),
-      child: Row(
-        children: cells.asMap().entries.map((entry) {
-          return SizedBox(
-            width: entry.key == 0 ? 210 : 102,
-            child: entry.key == cells.length - 1 && onAction != null
-                ? TextButton(
-                    onPressed: onAction,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: const Color(0xFF2964D8),
-                    ),
-                    child: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: 8),
-                    ),
-                  )
-                : Text(
-                    entry.value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: header ? 7 : 8,
-                      color:
-                          result ??
-                          (header
-                              ? const Color(0xFF718096)
-                              : const Color(0xFF344054)),
-                      fontWeight: header || (result != null && entry.key == 2)
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                    ),
-                  ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-  final Widget child;
+class _RiskDonutCard extends StatelessWidget {
+  const _RiskDonutCard({required this.data});
+  final _DashboardData data;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFFB9D0E6)),
-      ),
-      child: child,
-    );
-  }
-}
+    final c = context.appColors;
+    final nonCompliantPct =
+        data.total == 0 ? 0 : (data.violations / data.total * 100).round();
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(25),
-      child: Center(
-        child: Text(
-          'No inspections yet',
-          style: TextStyle(fontSize: 11, color: Color(0xFF68716D)),
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.error, required this.onRetry});
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
+    return VeriqoPanel(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 48,
-            color: Color(0xFF68716D),
-          ),
-          const SizedBox(height: 12),
-          const Text('Unable to load dashboard data.'),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: 420,
-            child: Text(
-              error.toString(),
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF68716D)),
+          Text(
+            'Compliance Risk',
+            style: AppTypography.ui(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: c.ink,
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Try again'),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 36,
+                        startDegreeOffset: -90,
+                        sections: data.total == 0
+                            ? [
+                                PieChartSectionData(
+                                  value: 1,
+                                  color: c.sunken,
+                                  radius: 12,
+                                  showTitle: false,
+                                ),
+                              ]
+                            : [
+                                PieChartSectionData(
+                                  value: data.compliant.toDouble(),
+                                  color: c.compliant,
+                                  radius: 12,
+                                  showTitle: false,
+                                ),
+                                PieChartSectionData(
+                                  value: data.violations.toDouble(),
+                                  color: c.violation,
+                                  radius: 12,
+                                  showTitle: false,
+                                ),
+                              ],
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${data.rate}%',
+                          style: AppTypography.display(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        Text(
+                          'PASS',
+                          style: AppTypography.mono(fontSize: 9.5, color: c.ink3),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _GlyphLegendItem(
+                      kind: StatusKind.compliant,
+                      color: c.compliant,
+                      label: 'Compliant',
+                      detail: '${data.rate}% (${data.compliant})',
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _GlyphLegendItem(
+                      kind: StatusKind.violation,
+                      color: c.violation,
+                      label: 'Violation',
+                      detail: '$nonCompliantPct% (${data.violations})',
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GlyphLegendItem extends StatelessWidget {
+  const _GlyphLegendItem({
+    required this.kind,
+    required this.color,
+    required this.label,
+    required this.detail,
+  });
+
+  final StatusKind kind;
+  final Color color;
+  final String label;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return Row(
+      children: [
+        StatusGlyph(kind: kind, color: color, innerColor: c.surface, size: 16),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: AppTypography.ui(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: c.ink,
+                ),
+              ),
+              Text(
+                detail,
+                style: AppTypography.mono(fontSize: 12, color: c.ink2),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TopViolationsCard extends StatelessWidget {
+  const _TopViolationsCard({required this.topViolations});
+  final List<_IssueCount> topViolations;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final maxCount = topViolations.isEmpty
+        ? 1
+        : topViolations.map((e) => e.count).reduce((a, b) => a > b ? a : b);
+
+    return VeriqoPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Top Violations',
+                  style: AppTypography.ui(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
+                  ),
+                ),
+              ),
+              Text(
+                'FREQUENCY',
+                style: AppTypography.mono(fontSize: 10.5, color: c.ink3),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (topViolations.isEmpty)
+            Text(
+              'No recurring violation categories recorded yet.',
+              style: AppTypography.ui(fontSize: 13.5, color: c.ink2),
+            )
+          else
+            for (int i = 0; i < topViolations.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.md),
+              Builder(
+                builder: (context) {
+                  final item = topViolations[i];
+                  final ratio = maxCount == 0 ? 0.0 : (item.count / maxCount).clamp(0.08, 1.0);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.ui(fontSize: 13, color: c.ink),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            '${item.count}',
+                            style: AppTypography.mono(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: c.violation,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 7,
+                          backgroundColor: c.sunken,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            i == 0 ? c.violation : c.needsReview,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DenseInspectionRow extends StatelessWidget {
+  const _DenseInspectionRow({required this.item});
+  final Map<String, dynamic> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final isCompliant = item['is_compliant'] == true;
+    final name = (item['product_name']?.toString().trim() ?? '');
+    final maker = (item['manufacturer']?.toString().trim() ?? '');
+    final mrp = (item['mrp']?.toString().trim() ?? '');
+    final issues = _issueCount(item['possible_issues']);
+
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => InspectionDetailsScreen(inspection: item),
+        ),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              StatusGlyph(
+                kind: isCompliant ? StatusKind.compliant : StatusKind.violation,
+                color: isCompliant ? c.compliant : c.violation,
+                innerColor: c.surface,
+                size: 16,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isNotEmpty ? name : 'Unnamed product',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.ui(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (maker.isNotEmpty) maker,
+                        if (mrp.isNotEmpty) 'MRP $mrp',
+                        '$issues ${issues == 1 ? 'issue' : 'issues'}',
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.mono(fontSize: 11.5, color: c.ink3),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              StatusChip(
+                compact: true,
+                label: isCompliant ? 'Compliant' : 'Violation',
+                kind: isCompliant ? StatusKind.compliant : StatusKind.violation,
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 18, color: c.ink3),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1303,7 +1011,7 @@ int _issueCount(Object? value) {
     if (decoded is List) return decoded.length;
     if (decoded is Map) return 1;
   } on FormatException {
-    // The database column is TEXT; plain descriptions are valid values.
+    // plain text
   }
   return 1;
 }

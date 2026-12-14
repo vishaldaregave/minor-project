@@ -1,9 +1,14 @@
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/food_safety_api_service.dart';
+import '../../theme/veriqo_theme.dart';
+import '../../widgets/pulse_ring.dart';
+import '../../widgets/section_header.dart';
+import '../../widgets/state_views.dart';
+import '../../widgets/status_chip.dart';
 
 /// Screen for LabelLens: Food Safety, Additives, and EFSA Nutrition Analysis.
 class FoodSafetyScreen extends StatefulWidget {
@@ -35,7 +40,9 @@ class _FoodSafetyScreenState extends State<FoodSafetyScreen> {
     final text = _textController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter an ingredient list or snap a label photo.')),
+        const SnackBar(
+          content: Text('Please enter an ingredient list or snap a label photo.'),
+        ),
       );
       return;
     }
@@ -47,11 +54,13 @@ class _FoodSafetyScreenState extends State<FoodSafetyScreen> {
 
     try {
       final res = await _apiService.analyseText(text);
+      if (!mounted) return;
       setState(() {
         _result = res;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -61,7 +70,11 @@ class _FoodSafetyScreenState extends State<FoodSafetyScreen> {
 
   Future<void> _pickAndAnalyseImage(ImageSource source) async {
     try {
-      final picked = await _imagePicker.pickImage(source: source, maxWidth: 1600, imageQuality: 85);
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
       if (picked == null) return;
 
       final bytes = await picked.readAsBytes();
@@ -71,7 +84,6 @@ class _FoodSafetyScreenState extends State<FoodSafetyScreen> {
         _errorMessage = null;
       });
 
-      // Extract label text using on-device ML Kit OCR
       String ocrText = '';
       try {
         final inputImage = InputImage.fromFilePath(picked.path);
@@ -89,11 +101,13 @@ class _FoodSafetyScreenState extends State<FoodSafetyScreen> {
         filename: picked.name,
         extractedOcrText: ocrText,
       );
+      if (!mounted) return;
       setState(() {
         _result = res;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -101,405 +115,669 @@ class _FoodSafetyScreenState extends State<FoodSafetyScreen> {
     }
   }
 
-  Color _getScoreColor(int score) {
-    if (score >= 75) return const Color(0xFF00C896);
-    if (score >= 50) return const Color(0xFFFFB800);
-    return const Color(0xFFFF4D4D);
+  Color _scoreColor(AppColors c, int score) {
+    if (score >= 75) return c.compliant;
+    if (score >= 50) return c.needsReview;
+    return c.violation;
+  }
+
+  void _showIngredientSheet({
+    required String name,
+    String? eNumber,
+    required String category,
+    required String concern,
+    required String safeLimit,
+    required bool kidsSafe,
+    required SeverityLevel severity,
+  }) {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.hairline,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SeverityBadge(severity: severity),
+                    if (eNumber != null && eNumber.trim().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.sunken,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(color: c.hairline),
+                        ),
+                        child: Text(
+                          eNumber.trim(),
+                          style: AppTypography.mono(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                      ),
+                    StatusChip(
+                      compact: true,
+                      label: kidsSafe ? 'Child-safe' : 'Caution for children',
+                      kind: kidsSafe ? StatusKind.compliant : StatusKind.needsReview,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  name,
+                  style: AppTypography.display(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  category,
+                  style: AppTypography.ui(fontSize: 13.5, color: c.ink3),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'TOXICOLOGY & CONCERN',
+                  style: AppTypography.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: c.brand,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  concern.isNotEmpty
+                      ? concern
+                      : 'No adverse toxicological flag identified at standard food-grade levels.',
+                  style: AppTypography.ui(fontSize: 14, color: c.ink),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: c.sunken,
+                    borderRadius: BorderRadius.circular(AppRadius.input),
+                    border: Border.all(color: c.hairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Acceptable Daily Intake / Safe Limit',
+                        style: AppTypography.ui(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: c.ink2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        safeLimit,
+                        style: AppTypography.mono(fontSize: 13.5, color: c.ink),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Source: EFSA OpenFoodTox Chemical Hazards Database · Indicative, not medical advice.',
+                  style: AppTypography.ui(fontSize: 12, color: c.ink3),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F3),
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.biotech_rounded, color: Color(0xFF183B32), size: 24),
-            SizedBox(width: 8),
-            Text(
-              'LabelLens • Food Safety',
-              style: TextStyle(
-                color: Color(0xFF17201D),
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
+        title: const Text('Food Safety'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: c.sunken,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: c.hairline),
+                ),
+                child: Text(
+                  'EFSA 3,175+',
+                  style: AppTypography.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink2,
+                  ),
+                ),
               ),
             ),
-          ],
-        ),
-        backgroundColor: const Color(0xFFF7F7F3),
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
+          ),
+        ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header Card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF183B32),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'AI Food Label & EFSA Additive Lens',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Cross-reference ingredients against 3,175+ EFSA OpenFoodTox substances, detect harmful additives, and evaluate child safety.',
-                      style: TextStyle(color: Color(0xFFB5C9C3), fontSize: 13, height: 1.4),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Input Actions Card
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFE2E4DE)),
-                ),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Ingredient List or Label Photo',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF17201D)),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _textController,
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          hintText: 'e.g. Sugar, Vegetable oil, Tartrazine (E102), Sodium benzoate (E211), Citric acid...',
-                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          filled: true,
-                          fillColor: const Color(0xFFF9FAF8),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 48,
-                              child: OutlinedButton.icon(
-                                onPressed: _isLoading ? null : () => _pickAndAnalyseImage(ImageSource.camera),
-                                icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                                label: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF183B32),
-                                  side: const BorderSide(color: Color(0xFF183B32), width: 1.2),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: SizedBox(
-                              height: 48,
-                              child: OutlinedButton.icon(
-                                onPressed: _isLoading ? null : () => _pickAndAnalyseImage(ImageSource.gallery),
-                                icon: const Icon(Icons.photo_library_outlined, size: 18),
-                                label: const Text('Upload Photo', style: TextStyle(fontWeight: FontWeight.w600)),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF183B32),
-                                  side: const BorderSide(color: Color(0xFF183B32), width: 1.2),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton.icon(
-                          onPressed: _isLoading ? null : _analyseText,
-                          icon: _isLoading
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.biotech_rounded, size: 20),
-                          label: Text(
-                            _isLoading ? 'Analyzing Food Safety...' : 'Analyse Ingredients & EFSA Additives',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF183B32),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              if (_selectedImageBytes != null) ...[
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.memory(_selectedImageBytes!, height: 160, fit: BoxFit.cover),
-                ),
-              ],
-
-              if (_isLoading) ...[
-                const SizedBox(height: 32),
-                const Center(
-                  child: Column(
-                    children: [
-                      CircularProgressIndicator(color: Color(0xFF183B32)),
-                      SizedBox(height: 12),
-                      Text('Running EFSA toxicology search & safety audit...', style: TextStyle(color: Color(0xFF68716D))),
-                    ],
-                  ),
-                ),
-              ],
-
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFEEEE),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.red.shade200),
-                  ),
-                  child: Text(_errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 13)),
-                ),
-              ],
-
-              if (_result != null && !_isLoading) ...[
-                const SizedBox(height: 20),
-                _buildResultsView(_result!),
-              ],
-            ],
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.xxl,
           ),
+          children: [
+            // ONE CLEAN INPUT SURFACE
+            VeriqoPanel(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Ingredient & Additive Lens',
+                    style: AppTypography.display(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Paste an ingredient list or capture a nutrition label to screen against EFSA OpenFoodTox.',
+                    style: AppTypography.ui(fontSize: 13.5, color: c.ink2),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: _textController,
+                    maxLines: 3,
+                    style: AppTypography.ui(fontSize: 14, color: c.ink),
+                    decoration: InputDecoration(
+                      hintText:
+                          'e.g. Sugar, Vegetable oil, Tartrazine (E102), Sodium benzoate (E211)...',
+                      fillColor: c.canvas,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  // Secondary actions: Camera & Gallery
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading
+                              ? null
+                              : () => _pickAndAnalyseImage(ImageSource.camera),
+                          icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                          label: const Text('Camera'),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading
+                              ? null
+                              : () => _pickAndAnalyseImage(ImageSource.gallery),
+                          icon: const Icon(Icons.photo_library_outlined, size: 18),
+                          label: const Text('Gallery'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  FilledButton.icon(
+                    onPressed: _isLoading ? null : _analyseText,
+                    icon: _isLoading
+                        ? SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: c.onBrand,
+                            ),
+                          )
+                        : const Icon(Icons.biotech_outlined, size: 19),
+                    label: Text(
+                      _isLoading ? 'Screening Ingredients...' : 'Analyze Ingredients',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            if (_selectedImageBytes != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                child: Image.memory(
+                  _selectedImageBytes!,
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ],
+
+            if (_isLoading) ...[
+              const SizedBox(height: AppSpacing.lg),
+              const SkeletonList(itemCount: 3),
+            ],
+
+            if (_errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              ErrorState(
+                title: 'Food safety analysis failed',
+                message: _errorMessage!,
+                onRetry: _analyseText,
+              ),
+            ],
+
+            if (_result != null && !_isLoading) ...[
+              const SizedBox(height: AppSpacing.xl),
+              _buildResultsView(context, _result!),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildResultsView(FoodSafetyAnalysisResult res) {
-    final scoreColor = _getScoreColor(res.healthScore);
-    final kidsScoreColor = _getScoreColor(res.kidsScore);
+  Widget _buildResultsView(BuildContext context, FoodSafetyAnalysisResult res) {
+    final c = context.appColors;
+    final kidsColor = _scoreColor(c, res.kidsScore);
+    final healthColor = _scoreColor(c, res.healthScore);
+
+    final kidsFactors = <String>[
+      if (res.harmfulAdditives.isNotEmpty)
+        '${res.harmfulAdditives.length} flagged additive(s): ${res.harmfulAdditives.map((e) => e.eNumber ?? e.name).take(3).join(', ')}'
+      else
+        'No high-concern synthetic additives detected.',
+      if (res.novaGroup != null)
+        'NOVA Processing Group ${res.novaGroup} (${res.novaGroup! >= 4 ? 'ultra-processed' : 'minimally/moderately processed'}).',
+      if (res.overallConcerns.isNotEmpty) res.overallConcerns.first,
+      if (res.goodPoints.isNotEmpty) res.goodPoints.first,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Score Indicators
-        Row(
-          children: [
-            Expanded(
-              child: Card(
-                elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE2E4DE))),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${res.healthScore}',
-                        style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: scoreColor),
-                      ),
-                      const Text('Overall Health Score', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF68716D))),
-                    ],
+        // CHILD-SUITABILITY GAUGE + CONTRIBUTING FACTORS
+        VeriqoPanel(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  PulseRing(
+                    percentage: res.kidsScore / 100.0,
+                    centerLabel: '${res.kidsScore}',
+                    centerSublabel: 'KIDS / 100',
+                    size: 100,
+                    strokeWidth: 9,
+                    ringColor: kidsColor,
+                    showBrassTick: false,
                   ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Child-Suitability Score',
+                          style: AppTypography.display(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          res.kidsVerdict ?? res.summary,
+                          style: AppTypography.ui(fontSize: 13.5, color: c.ink2),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Text(
+                              'Overall Health: ',
+                              style: AppTypography.ui(fontSize: 12.5, color: c.ink3),
+                            ),
+                            Text(
+                              '${res.healthScore}/100',
+                              style: AppTypography.mono(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: healthColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Divider(height: 1, color: c.hairline),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'WHY THIS SCORE',
+                style: AppTypography.mono(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: c.brand,
+                  letterSpacing: 0.6,
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Card(
-                elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE2E4DE))),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${res.kidsScore}',
-                        style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: kidsScoreColor),
-                      ),
-                      const Text('Kids Safety Score', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF68716D))),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 12),
-
-        // Summary Card
-        Card(
-          elevation: 0,
-          color: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE2E4DE))),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.assignment_outlined, size: 20, color: Color(0xFF183B32)),
-                    SizedBox(width: 8),
-                    Text('Plain-English Verdict', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(res.summary, style: const TextStyle(fontSize: 14, height: 1.4, color: Color(0xFF17201D))),
-                if (res.kidsVerdict != null) ...[
-                  const Divider(height: 24),
-                  Row(
+              const SizedBox(height: AppSpacing.sm),
+              for (final factor in kidsFactors)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.child_care_rounded, size: 20, color: Color(0xFFD97706)),
-                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: c.ink3,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Child Safety Verdict', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
-                            const SizedBox(height: 2),
-                            Text(res.kidsVerdict!, style: const TextStyle(fontSize: 13, color: Color(0xFF17201D))),
-                          ],
+                        child: Text(
+                          factor,
+                          style: AppTypography.ui(fontSize: 13.5, color: c.ink2),
                         ),
                       ),
                     ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: AppSpacing.lg),
+
+        // SUMMARY
+        VeriqoPanel(
+          backgroundColor: c.sunken,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(title: 'Assessment Summary'),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                res.summary,
+                style: AppTypography.ui(fontSize: 14, color: c.ink2),
+              ),
+            ],
+          ),
+        ),
+
+        // FLAGGED ADDITIVES
+        if (res.harmfulAdditives.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          SectionHeader(
+            title: 'Flagged Additives (${res.harmfulAdditives.length})',
+            subtitle: 'Tap any additive for EFSA toxicology details',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          VeriqoPanel(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int i = 0; i < res.harmfulAdditives.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: c.hairline),
+                  Builder(
+                    builder: (context) {
+                      final item = res.harmfulAdditives[i];
+                      final sev = item.kidsConcern
+                          ? SeverityLevel.critical
+                          : SeverityLevel.major;
+                      return InkWell(
+                        onTap: () => _showIngredientSheet(
+                          name: item.name,
+                          eNumber: item.eNumber,
+                          category: 'Food Additive',
+                          concern: item.whyHarmful,
+                          safeLimit: item.safeLimitPerDay,
+                          kidsSafe: !item.kidsConcern,
+                          severity: sev,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: AppSpacing.sm,
+                                      runSpacing: AppSpacing.xs,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        SeverityBadge(severity: sev),
+                                        if (item.eNumber != null)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.sm,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: c.sunken,
+                                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                                              border: Border.all(color: c.hairline),
+                                            ),
+                                            child: Text(
+                                              item.eNumber!,
+                                              style: AppTypography.mono(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: c.ink,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    Text(
+                                      item.name,
+                                      style: AppTypography.ui(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      item.whyHarmful,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.ui(fontSize: 13, color: c.ink2),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded, color: c.ink3),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ],
             ),
           ),
-        ),
+        ],
 
-        // Harmful Additives Card
-        if (res.harmfulAdditives.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Card(
-            elevation: 0,
-            color: const Color(0xFFFFF5F5),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFFFD1D1))),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFFF4D4D)),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Harmful Additives Flagged (${res.harmfulAdditives.length})',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFFCC0000)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ...res.harmfulAdditives.map((item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(item.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                  if (item.eNumber != null) ...[
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: Colors.red.shade100, borderRadius: BorderRadius.circular(4)),
-                                      child: Text(item.eNumber!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.red)),
+        // INGREDIENT LIST WITH E-NUMBER MONO CHIPS & SEVERITY GLYPH
+        if (res.ingredients.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(
+            title: 'Ingredients Breakdown',
+            subtitle: 'Tap an ingredient to inspect its safety profile',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          VeriqoPanel(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int i = 0; i < res.ingredients.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: c.hairline),
+                  Builder(
+                    builder: (context) {
+                      final ing = res.ingredients[i];
+                      final (StatusKind kind, Color glyphColor, SeverityLevel sev) =
+                          switch (ing.concernLevel) {
+                        'harmful' => (StatusKind.violation, c.violation, SeverityLevel.critical),
+                        'moderate' => (StatusKind.needsReview, c.needsReview, SeverityLevel.major),
+                        _ => (StatusKind.compliant, c.compliant, SeverityLevel.minor),
+                      };
+                      final eMatch = RegExp(r'\bE\d{3,4}[a-z]?\b', caseSensitive: false)
+                          .firstMatch(ing.name)
+                          ?.group(0);
+
+                      return InkWell(
+                        onTap: () => _showIngredientSheet(
+                          name: ing.name,
+                          eNumber: eMatch,
+                          category: ing.category,
+                          concern: ing.note ?? 'Evaluated against EFSA OpenFoodTox.',
+                          safeLimit: ing.safeLimit,
+                          kidsSafe: ing.kidsSafe,
+                          severity: sev,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 54),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: AppSpacing.md,
+                            ),
+                            child: Row(
+                              children: [
+                                StatusGlyph(
+                                  kind: kind,
+                                  color: glyphColor,
+                                  innerColor: c.surface,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        ing.name,
+                                        style: AppTypography.ui(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        ing.category,
+                                        style: AppTypography.ui(fontSize: 12, color: c.ink3),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (eMatch != null) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                      vertical: 2,
                                     ),
-                                  ],
+                                    decoration: BoxDecoration(
+                                      color: c.sunken,
+                                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                                      border: Border.all(color: c.hairline),
+                                    ),
+                                    child: Text(
+                                      eMatch.toUpperCase(),
+                                      style: AppTypography.mono(fontSize: 11, color: c.ink2),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
                                 ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(item.whyHarmful, style: const TextStyle(fontSize: 12, color: Color(0xFF4A4A4A))),
-                              const SizedBox(height: 4),
-                              Text('Safe Limit: ${item.safeLimitPerDay}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontStyle: FontStyle.italic)),
-                            ],
+                                Icon(Icons.chevron_right_rounded, size: 18, color: c.ink3),
+                              ],
+                            ),
                           ),
                         ),
-                      )),
+                      );
+                    },
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ],
 
-        // Ingredients Breakdown
-        if (res.ingredients.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Card(
-            elevation: 0,
-            color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE2E4DE))),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Ingredient Classification', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: res.ingredients.map((ing) {
-                      Color bg = const Color(0xFFF0FDF4);
-                      Color textC = const Color(0xFF166534);
-                      if (ing.concernLevel == 'moderate') {
-                        bg = const Color(0xFFFFFBEB);
-                        textC = const Color(0xFFB45309);
-                      } else if (ing.concernLevel == 'harmful') {
-                        bg = const Color(0xFFFEF2F2);
-                        textC = const Color(0xFF991B1B);
-                      }
-                      return Chip(
-                        label: Text('${ing.name} (${ing.category})', style: TextStyle(fontSize: 11, color: textC)),
-                        backgroundColor: bg,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        side: BorderSide(color: textC.withValues(alpha: 0.3)),
-                      );
-                    }).toList(),
-                  ),
-                ],
+        // EFSA ATTRIBUTION & INDICATIVE FOOTNOTE
+        const SizedBox(height: AppSpacing.xl),
+        VeriqoPanel(
+          backgroundColor: c.sunken,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, size: 16, color: c.ink3),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Source: EFSA OpenFoodTox (3,175+ chemical hazards). Results are indicative, not medical advice.',
+                  style: AppTypography.ui(fontSize: 12, color: c.ink3),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
