@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T13:06:06Z",
+  "title": "Design System: VERIQO",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Console Canvas",
+        "canonical": "#FAFAFA",
+        "tonalRamp": ["#18181B", "#27272A", "#3F3F46", "#52525B", "#71717A", "#A1A1AA", "#E4E4E7", "#FAFAFA"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Crisp Panel Surface",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#18181B", "#27272A", "#3F3F46", "#52525B", "#71717A", "#A1A1AA", "#F4F4F5", "#FFFFFF"]
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Surface",
+        "canonical": "#F4F4F5",
+        "tonalRamp": ["#18181B", "#27272A", "#3F3F46", "#52525B", "#71717A", "#D4D4D8", "#E4E4E7", "#F4F4F5"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline Border",
+        "canonical": "#E4E4E7",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8", "#E4E4E7"]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Strong Border",
+        "canonical": "#D4D4D8",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8", "#F4F4F5"]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Obsidian Ink",
+        "canonical": "#09090B",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#3F3F46",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#52525B", "#71717A", "#D4D4D8", "#F4F4F5"]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#71717A",
+        "tonalRamp": ["#18181B", "#27272A", "#3F3F46", "#52525B", "#71717A", "#A1A1AA", "#D4D4D8", "#F4F4F5"]
+      },
+      "primary-fill": {
+        "role": "primary",
+        "displayName": "Primary Action Fill",
+        "canonical": "#09090B",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "primary-on-fill": {
+        "role": "primary",
+        "displayName": "Pure Inverse",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#52525B", "#71717A", "#D4D4D8", "#F4F4F5", "#FFFFFF"]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Verified Emerald",
+        "canonical": "#047857",
+        "tonalRamp": ["#022C22", "#064E3B", "#065F46", "#047857", "#059669", "#10B981", "#6EE7B7", "#ECFDF5"]
+      },
+      "success-bg": {
+        "role": "secondary",
+        "displayName": "Verified Emerald Tint",
+        "canonical": "#ECFDF5",
+        "tonalRamp": ["#022C22", "#064E3B", "#047857", "#059669", "#34D399", "#A7F3D0", "#D1FAE5", "#ECFDF5"]
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Caution Amber",
+        "canonical": "#B45309",
+        "tonalRamp": ["#451A03", "#78350F", "#92400E", "#B45309", "#D97706", "#F59E0B", "#FDE68A", "#FFFBEB"]
+      },
+      "warning-bg": {
+        "role": "secondary",
+        "displayName": "Caution Amber Tint",
+        "canonical": "#FFFBEB",
+        "tonalRamp": ["#451A03", "#78350F", "#B45309", "#D97706", "#FBBF24", "#FDE68A", "#FEF3C7", "#FFFBEB"]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Violation Crimson",
+        "canonical": "#B91C1C",
+        "tonalRamp": ["#450A0A", "#7F1D1D", "#991B1B", "#B91C1C", "#DC2626", "#EF4444", "#FCA5A5", "#FEF2F2"]
+      },
+      "danger-bg": {
+        "role": "secondary",
+        "displayName": "Violation Crimson Tint",
+        "canonical": "#FEF2F2",
+        "tonalRamp": ["#450A0A", "#7F1D1D", "#B91C1C", "#DC2626", "#F87171", "#FECACA", "#FEE2E2", "#FEF2F2"]
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "Audit Cobalt",
+        "canonical": "#2563EB",
+        "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"]
+      },
+      "info-bg": {
+        "role": "tertiary",
+        "displayName": "Audit Cobalt Tint",
+        "canonical": "#EFF6FF",
+        "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#60A5FA", "#BFDBFE", "#DBEAFE", "#EFF6FF"]
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "Dark Console Canvas",
+        "canonical": "#09090B",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Panel Surface",
+        "canonical": "#18181B",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#52525B", "#A1A1AA", "#E4E4E7", "#FAFAFA"]
+      },
+      "dark-surface-subtle": {
+        "role": "neutral",
+        "displayName": "Dark Subtle Surface",
+        "canonical": "#27272A",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#52525B", "#A1A1AA", "#E4E4E7", "#FAFAFA"]
+      },
+      "dark-border": {
+        "role": "neutral",
+        "displayName": "Dark Hairline Border",
+        "canonical": "#27272A",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#52525B", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "dark-border-strong": {
+        "role": "neutral",
+        "displayName": "Dark Strong Border",
+        "canonical": "#3F3F46",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#52525B", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "dark-ink": {
+        "role": "primary",
+        "displayName": "Dark Console Ink",
+        "canonical": "#FAFAFA",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#E4E4E7", "#FAFAFA"]
+      },
+      "dark-ink-secondary": {
+        "role": "neutral",
+        "displayName": "Dark Secondary Ink",
+        "canonical": "#D4D4D8",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#52525B", "#71717A", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted Slate",
+        "canonical": "#A1A1AA",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#52525B", "#71717A", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "dark-primary-fill": {
+        "role": "primary",
+        "displayName": "Dark Primary Action Fill",
+        "canonical": "#FAFAFA",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#E4E4E7", "#FAFAFA"]
+      },
+      "dark-primary-on-fill": {
+        "role": "primary",
+        "displayName": "Dark Inverse On Primary",
+        "canonical": "#09090B",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8", "#FAFAFA"]
+      },
+      "dark-success": {
+        "role": "secondary",
+        "displayName": "Dark Verified Emerald",
+        "canonical": "#34D399",
+        "tonalRamp": ["#022C22", "#064E3B", "#047857", "#059669", "#10B981", "#34D399", "#A7F3D0", "#ECFDF5"]
+      },
+      "dark-success-bg": {
+        "role": "secondary",
+        "displayName": "Dark Verified Emerald Tint",
+        "canonical": "#064E3B",
+        "tonalRamp": ["#022C22", "#064E3B", "#065F46", "#047857", "#10B981", "#34D399", "#A7F3D0", "#ECFDF5"]
+      },
+      "dark-warning": {
+        "role": "secondary",
+        "displayName": "Dark Caution Amber",
+        "canonical": "#FBBF24",
+        "tonalRamp": ["#451A03", "#78350F", "#B45309", "#D97706", "#F59E0B", "#FBBF24", "#FDE68A", "#FFFBEB"]
+      },
+      "dark-warning-bg": {
+        "role": "secondary",
+        "displayName": "Dark Caution Amber Tint",
+        "canonical": "#451A03",
+        "tonalRamp": ["#451A03", "#78350F", "#92400E", "#B45309", "#D97706", "#FBBF24", "#FDE68A", "#FFFBEB"]
+      },
+      "dark-danger": {
+        "role": "secondary",
+        "displayName": "Dark Violation Crimson",
+        "canonical": "#F87171",
+        "tonalRamp": ["#450A0A", "#7F1D1D", "#B91C1C", "#DC2626", "#EF4444", "#F87171", "#FECACA", "#FEF2F2"]
+      },
+      "dark-danger-bg": {
+        "role": "secondary",
+        "displayName": "Dark Violation Crimson Tint",
+        "canonical": "#450A0A",
+        "tonalRamp": ["#450A0A", "#7F1D1D", "#991B1B", "#B91C1C", "#EF4444", "#F87171", "#FECACA", "#FEF2F2"]
+      },
+      "dark-info": {
+        "role": "tertiary",
+        "displayName": "Dark Audit Cobalt",
+        "canonical": "#60A5FA",
+        "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"]
+      },
+      "dark-info-bg": {
+        "role": "tertiary",
+        "displayName": "Dark Audit Cobalt Tint",
+        "canonical": "#172554",
+        "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Score", "purpose": "LabelLens numerical health and child-safety score readouts (32px, tnum)." },
+      "headline": { "displayName": "Headline", "purpose": "Product analysis header titles and theme headlineMedium (22px, -0.4px tracking)." },
+      "title-lg": { "displayName": "Title Large", "purpose": "Hero console headings and Authority Dashboard screen headers (18px, -0.3px tracking)." },
+      "title-md": { "displayName": "Title Medium", "purpose": "Card section headers and VERIQO AppBar wordmark (15px, -0.2px tracking)." },
+      "body": { "displayName": "Body", "purpose": "Plain-language verdicts, legal explanations, and form input values (14px, 1.45 line-height)." },
+      "body-sm": { "displayName": "Body Small", "purpose": "Subtitles, manufacturer metadata, timestamps, and badge/nav labels (12px)." },
+      "label": { "displayName": "Control Label", "purpose": "Button labels and interactive control text (13px, 600 weight)." },
+      "tabular-kpi": { "displayName": "Tabular KPI", "purpose": "3-column home KPI figures and dashboard stat readouts (20px, tnum)." }
+    },
+    "shadows": [
+      { "name": "none", "value": "none", "purpose": "Strictly flat 0dp elevation across all panels, AppBars, NavigationBars, and buttons." }
+    ],
+    "motion": [
+      { "name": "theme-lerp", "value": "cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "Standard Material 3 ink ripple and ThemeExtension color transitions." }
+    ],
+    "breakpoints": [
+      { "name": "compact-header", "value": "520px" },
+      { "name": "split-analytics", "value": "680px" },
+      { "name": "table-mode", "value": "720px" },
+      { "name": "four-col-kpi", "value": "850px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast monochrome primary CTA (Inspect Product, Scan Label, Analyze).",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2\"/></svg>Inspect Product</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 12px 16px; background: #09090B; color: #FFFFFF; border: 1px solid #09090B; border-radius: 8px; font-family: Roboto, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; } .ds-btn-primary:hover { background: #18181B; } .ds-btn-primary:focus-visible { outline: 2px solid #09090B; outline-offset: 2px; } .ds-btn-primary:active { background: #27272A; }"
+    },
+    {
+      "name": "Secondary Outlined Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Hairline-bordered secondary action button (Food Safety, Gallery, Upload Photo).",
+      "html": "<button class=\"ds-btn-secondary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M9 3h6M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-3.5L14 9V3\"/></svg>Food Safety</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 12px 16px; background: #FFFFFF; color: #09090B; border: 1px solid #D4D4D8; border-radius: 8px; font-family: Roboto, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; } .ds-btn-secondary:hover { background: #F4F4F5; } .ds-btn-secondary:focus-visible { outline: 2px solid #09090B; outline-offset: 2px; } .ds-btn-secondary:active { background: #E4E4E7; }"
+    },
+    {
+      "name": "VeriqoPanel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat 1dp hairline-bordered console card with zero shadow.",
+      "html": "<div class=\"ds-panel\"><div class=\"ds-panel-title\">Compliance &amp; Safety Audit</div><p class=\"ds-panel-copy\">Run on-device OCR + Legal Metrology RAG or EFSA additive analysis.</p></div>",
+      "css": ".ds-panel { background: #FFFFFF; color: #09090B; border: 1px solid #E4E4E7; border-radius: 10px; padding: 16px; font-family: Roboto, sans-serif; } .ds-panel-title { font-size: 18px; font-weight: 700; letter-spacing: -0.35px; margin-bottom: 5px; } .ds-panel-copy { font-size: 13px; line-height: 1.4; color: #71717A; margin: 0; }"
+    },
+    {
+      "name": "Search & Label Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Hairline-bordered search field and ingredient textarea with 1.4dp ink focus stroke.",
+      "html": "<div class=\"ds-input-wrap\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#71717A\" stroke-width=\"2\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input class=\"ds-input\" type=\"text\" placeholder=\"Search product or manufacturer...\" /></div>",
+      "css": ".ds-input-wrap { display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 8px; padding: 12px 14px; font-family: Roboto, sans-serif; } .ds-input-wrap:focus-within { border-color: #09090B; border-width: 1.4px; } .ds-input { border: none; outline: none; background: transparent; color: #09090B; font-size: 13px; width: 100%; } .ds-input::placeholder { color: #71717A; }"
+    },
+    {
+      "name": "VeriqoStatusBadge",
+      "kind": "chip",
+      "refersTo": "status-badge-danger",
+      "description": "Semantic status chip pairing a 6px dot, 11px label, tinted surface, and 25% status border.",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-badge ds-badge-success\"><span class=\"ds-dot\"></span>Compliant</span><span class=\"ds-badge ds-badge-danger\"><span class=\"ds-dot\"></span>Violation</span><span class=\"ds-badge ds-badge-neutral\">3,175+ EFSA</span></div>",
+      "css": ".ds-badge-row { display: flex; gap: 8px; flex-wrap: wrap; font-family: Roboto, sans-serif; } .ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; border: 1px solid transparent; } .ds-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; } .ds-badge-success { background: #ECFDF5; color: #047857; border-color: rgba(4,120,87,0.25); } .ds-badge-danger { background: #FEF2F2; color: #B91C1C; border-color: rgba(185,28,28,0.25); } .ds-badge-neutral { background: #F4F4F5; color: #3F3F46; border-color: #E4E4E7; }"
+    },
+    {
+      "name": "Filter Tab",
+      "kind": "nav",
+      "refersTo": "filter-tab-active",
+      "description": "48dp-minimum-height inline filter tab toggling Recent Scans, Violations, and Food.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Recent Scans</button><button class=\"ds-tab\">Violations</button><button class=\"ds-tab\">Food</button></div>",
+      "css": ".ds-tabs { display: inline-flex; gap: 6px; font-family: Roboto, sans-serif; } .ds-tab { min-width: 48px; min-height: 48px; padding: 13px 12px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: #71717A; font-size: 12px; font-weight: 600; cursor: pointer; } .ds-tab-active { background: #FFFFFF; color: #09090B; border-color: #E4E4E7; } .ds-tab:hover { color: #09090B; } .ds-tab:focus-visible { outline: 2px solid #09090B; outline-offset: 2px; }"
+    },
+    {
+      "name": "VeriqoBrandMark & AppBar",
+      "kind": "custom",
+      "refersTo": "nav-bar",
+      "description": "45-degree rotated diamond mark paired with bold VERIQO wordmark and hairline bottom border.",
+      "html": "<header class=\"ds-appbar\"><div class=\"ds-brand\"><span class=\"ds-diamond\"></span><span class=\"ds-wordmark\">VERIQO</span></div><button class=\"ds-scan-cta\">+ Scan Label</button></header>",
+      "css": ".ds-appbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #FFFFFF; border-bottom: 1px solid #E4E4E7; font-family: Roboto, sans-serif; } .ds-brand { display: inline-flex; align-items: center; gap: 10px; } .ds-diamond { width: 12px; height: 12px; background: #09090B; border-radius: 2px; transform: rotate(45deg); } .ds-wordmark { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; color: #09090B; } .ds-scan-cta { min-height: 48px; padding: 10px 12px; border-radius: 7px; border: none; background: #09090B; color: #FFFFFF; font-size: 12px; font-weight: 600; cursor: pointer; } .ds-scan-cta:hover { background: #18181B; }"
+    },
+    {
+      "name": "Bottom NavigationBar",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "5-destination Material 3 bottom bar separated by a 1dp top hairline border.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\"><span class=\"ds-nav-pill\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z\"/></svg></span><span>Home</span></a><a class=\"ds-nav-item\"><span class=\"ds-nav-pill\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2\"/></svg></span><span>Scan</span></a></nav>",
+      "css": ".ds-nav { display: flex; justify-content: space-around; background: #FFFFFF; border-top: 1px solid #E4E4E7; padding: 8px 4px; font-family: Roboto, sans-serif; } .ds-nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 48px; min-height: 48px; text-decoration: none; font-size: 11px; font-weight: 500; color: #71717A; cursor: pointer; } .ds-nav-pill { padding: 4px 16px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; } .ds-nav-active { color: #09090B; font-weight: 700; } .ds-nav-active .ds-nav-pill { background: #F4F4F5; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Monochrome Inspection Console",
+    "overview": "VERIQO adapts the crisp, high-contrast discipline of the Vercel Console into a Material Design 3 mobile and web inspection workspace. Rather than decorative gradients, drop shadows, or warm consumer ornamentation, every screen separates information through stark neutral zinc luminance tiers, 1dp hairline borders, and tight typographic hierarchy so compliance verdicts and additive toxicology findings read immediately under retail lighting or dark-mode evening use.\n\nSemantic color appears strictly as diagnostic signal—emerald for passed declarations, amber for possible concerns and child-safety warnings, crimson for statutory violations and harmful additives, and cobalt for indeterminate authority states. Primary actions and brand identity stay anchored in pure monochrome (`#09090B` / `#FAFAFA`), giving consumer label scanning and authority enforcement oversight one unified operational language.",
+    "keyCharacteristics": [
+      "Neutral zinc surface hierarchy (`#FAFAFA` / `#FFFFFF` / `#F4F4F5` in light; `#09090B` / `#18181B` / `#27272A` in dark) with zero legacy green or cream surfaces.",
+      "Flat, shadowless `1dp` hairline borders (`#E4E4E7` light; `#27272A` dark) defining all panels, inputs, dividers, and navigation chrome.",
+      "Tabular figures (`FontFeature.tabularFigures()`) on every KPI count, health score, price, and timestamp.",
+      "Minimum `48x48dp` interactive touch targets across buttons, filter tabs, icon actions, and authority nav links, resilient to `1.3x` system font scaling."
+    ],
+    "rules": [
+      {
+        "name": "The Diagnostic Signal Rule",
+        "body": "Reserve emerald, amber, crimson, and cobalt exclusively for compliance verdicts, risk charts, and status indicators; never color decorative backgrounds, headers, or primary CTAs with brand hues.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast-Hardened Pair Rule",
+        "body": "Always pair semantic status text with its matched light or dark tinted background (`successBg`, `warningBg`, `dangerBg`, `infoBg`) and a `0.25–0.40` alpha semantic border.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Lock Rule",
+        "body": "Every dynamic integer, percentage, MRP currency figure, and relative or clock timestamp uses `VeriqoTheme.tabularNumber` so column figures and live updates never jitter horizontally.",
+        "section": "typography"
+      },
+      {
+        "name": "The Zero-Kicker Rule",
+        "body": "Lead every card and section directly with its title; never place uppercase eyebrow or kicker labels above card headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Plane Rule",
+        "body": "Separate nested or adjacent containers with a `1dp` border (`#E4E4E7` light, `#27272A` dark) and surface step (`#FAFAFA` to `#FFFFFF`) rather than `BoxShadow` or Material elevation tinting.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use `context.vColors` tokens from `VeriqoColors` (`canvas`, `surface`, `surfaceSubtle`, `border`, `ink`, `muted`, and semantic pairs) so light and dark themes stay synchronized.",
+      "Do apply `VeriqoTheme.tabularNumber` to all KPI counters, health scores, MRP prices, percentages, and timestamps.",
+      "Do enforce at least `48x48dp` interactive hit areas and stack side-by-side button rows vertically when `MediaQuery.textScalerOf(context).scale(14) >= 16.5`.",
+      "Do separate grouped scan rows inside a single `VeriqoPanel` with `1dp` `Divider(height: 1, color: c.border)` hairlines instead of nested card boxes."
+    ],
+    "donts": [
+      "Don't introduce legacy green/cream brand palettes, gradient fills, gradient text, or elevated drop shadows (`elevation > 0`) on panels or AppBars.",
+      "Don't add decorative uppercase eyebrows/kickers above card titles or colored vertical side-bars on rounded cards.",
+      "Don't rely on color alone for compliance or additive risk—always pair status dots and tinted panels with explicit text labels (`Compliant`, `Flagged`, `Violation`, `LEGALLY VERIFIED VIOLATION`).",
+      "Don't hardcode raw hex values inside screens when a `VeriqoColors` semantic or neutral token already exists (with the sole documented exception of the dark camera preview viewport `#18181B`)."
+    ]
+  }
+}

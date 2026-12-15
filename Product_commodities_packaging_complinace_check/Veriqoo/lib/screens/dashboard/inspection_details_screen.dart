@@ -1,6 +1,12 @@
 import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../theme/veriqo_theme.dart';
+import '../../widgets/declaration_row.dart';
+import '../../widgets/section_header.dart';
+import '../../widgets/status_chip.dart';
+import '../../widgets/verdict_header.dart';
 
 class InspectionDetailsScreen extends StatelessWidget {
   const InspectionDetailsScreen({super.key, required this.inspection});
@@ -9,73 +15,205 @@ class InspectionDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     final isCompliant = inspection['is_compliant'] == true;
     final productName = _text(inspection['product_name'], fallback: 'Unnamed product');
+    final manufacturer = _text(inspection['manufacturer'], fallback: '');
     final inspectedAt = _dateTime(inspection['inspected_at']);
+    final missingList = _parseList(inspection['missing_information']);
+    final issueList = _parseList(inspection['possible_issues']);
+
+    final StatusKind verdictKind = isCompliant
+        ? StatusKind.compliant
+        : issueList.isNotEmpty
+            ? StatusKind.violation
+            : StatusKind.needsReview;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFD9E8F6),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
         title: const Text('Inspection Report'),
         leading: IconButton(
-          tooltip: 'Back to dashboard',
+          tooltip: 'Back',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: Icon(Icons.arrow_back_rounded, color: c.ink),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Export summary',
+            onPressed: () {
+              final summary =
+                  'VERIQO Audit: $productName | ${isCompliant ? "Compliant" : "Violation"} | '
+                  'MRP: ${_text(inspection['mrp'])} | Net Qty: ${_text(inspection['net_quantity'])}';
+              Clipboard.setData(ClipboardData(text: summary));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Report summary copied to clipboard.')),
+              );
+            },
+            icon: Icon(Icons.ios_share_outlined, color: c.ink2),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 32),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
               children: [
-                _Header(
+                VerdictHeader(
+                  verdictTitle: isCompliant ? 'Compliant' : 'Violations Found',
+                  statusLabel: isCompliant ? 'Compliant' : 'Violation',
+                  statusKind: verdictKind,
                   productName: productName,
-                  isCompliant: isCompliant,
-                  inspectedAt: inspectedAt,
+                  manufacturer: manufacturer.isNotEmpty ? manufacturer : null,
+                  timestampLabel: 'Inspected ${_formatDateTime(inspectedAt)}',
                 ),
-                const SizedBox(height: 14),
-                _ProductInformation(inspection: inspection),
-                const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final information = _InformationSection(
-                      title: 'Information Missing',
-                      icon: Icons.info_outline_rounded,
-                      value: _displayValue(inspection['missing_information']),
-                    );
-                    final issues = _InformationSection(
-                      title: 'Possible Issues',
-                      icon: Icons.warning_amber_rounded,
-                      value: _displayValue(inspection['possible_issues']),
-                      accent: const Color(0xFFB86512),
-                    );
-                    if (constraints.maxWidth < 680) {
-                      return Column(
-                        children: [information, const SizedBox(height: 14), issues],
-                      );
-                    }
-                    return Row(
+
+                const SizedBox(height: AppSpacing.xl),
+                const SectionHeader(
+                  title: 'Declaration Checklist',
+                  subtitle: 'Legal Metrology (Packaged Commodities) Rules, 2011',
+                ),
+                const SizedBox(height: AppSpacing.sm),
+
+                VeriqoPanel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Column(
+                    children: [
+                      DeclarationRow(label: 'Maximum Retail Price (MRP)', value: _text(inspection['mrp'])),
+                      Divider(height: 1, color: c.hairline),
+                      DeclarationRow(label: 'Net Quantity', value: _text(inspection['net_quantity'])),
+                      Divider(height: 1, color: c.hairline),
+                      DeclarationRow(label: 'Manufacturer / Packer', value: _text(inspection['manufacturer'])),
+                      Divider(height: 1, color: c.hairline),
+                      DeclarationRow(label: 'Registered Address', value: _text(inspection['address'])),
+                      Divider(height: 1, color: c.hairline),
+                      DeclarationRow(label: 'Month & Year of Packing', value: _text(inspection['packing_date'])),
+                      Divider(height: 1, color: c.hairline),
+                      DeclarationRow(label: 'Customer Care Details', value: _text(inspection['customer_care'])),
+                    ],
+                  ),
+                ),
+
+                if (missingList.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  const SectionHeader(title: 'Missing Declarations'),
+                  const SizedBox(height: AppSpacing.sm),
+                  VeriqoPanel(
+                    backgroundColor: c.needsReviewContainer.withValues(alpha: 0.5),
+                    borderColor: c.needsReview.withValues(alpha: 0.3),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: information),
-                        const SizedBox(width: 14),
-                        Expanded(child: issues),
+                        for (int i = 0; i < missingList.length; i++) ...[
+                          if (i > 0) const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: StatusGlyph(
+                                  kind: StatusKind.needsReview,
+                                  color: c.needsReview,
+                                  innerColor: c.needsReviewContainer,
+                                  size: 15,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  missingList[i],
+                                  style: AppTypography.ui(fontSize: 14, color: c.ink),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    );
-                  },
+                    ),
+                  ),
+                ],
+
+                if (issueList.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  SectionHeader(title: 'Possible Issues (${issueList.length})'),
+                  const SizedBox(height: AppSpacing.sm),
+                  VeriqoPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (int i = 0; i < issueList.length; i++) ...[
+                          if (i > 0) Divider(height: AppSpacing.lg, color: c.hairline),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: StatusGlyph(
+                                  kind: StatusKind.violation,
+                                  color: c.violation,
+                                  innerColor: c.surface,
+                                  size: 16,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  issueList[i],
+                                  style: AppTypography.ui(fontSize: 14, color: c.ink),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: AppSpacing.xl),
+                const SectionHeader(title: 'Legal Lens & AI Report'),
+                const SizedBox(height: AppSpacing.sm),
+                VeriqoPanel(
+                  backgroundColor: c.sunken,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _displayValue(inspection['ai_report']),
+                        style: AppTypography.ui(fontSize: 14, color: c.ink2),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Divider(height: 1, color: c.hairline),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          Icon(Icons.info_outline_rounded, size: 14, color: c.ink3),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'AI-generated, verify against the label',
+                              style: AppTypography.ui(fontSize: 12, color: c.ink3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-                _ReportSection(
-                  title: 'AI Compliance Report',
-                  icon: Icons.auto_awesome_outlined,
-                  value: _displayValue(inspection['ai_report']),
-                ),
-                const SizedBox(height: 14),
-                _ProductImage(imageUrl: _text(inspection['image_url'])),
+
+                const SizedBox(height: AppSpacing.xl),
+                const SectionHeader(title: 'Captured Label Image'),
+                const SizedBox(height: AppSpacing.sm),
+                _ProductImage(imageUrl: _text(inspection['image_url'], fallback: '')),
               ],
             ),
           ),
@@ -85,142 +223,6 @@ class InspectionDetailsScreen extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.productName, required this.isCompliant, required this.inspectedAt});
-
-  final String productName;
-  final bool isCompliant;
-  final DateTime? inspectedAt;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Panel(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final details = Wrap(
-            spacing: 18,
-            runSpacing: 8,
-            children: [
-              _Meta(label: 'Status', value: isCompliant ? 'Compliant' : 'Violation', color: isCompliant ? const Color(0xFF1D9B5C) : const Color(0xFFD34E55)),
-              _Meta(label: 'Inspected', value: _formatDateTime(inspectedAt)),
-            ],
-          );
-          return constraints.maxWidth < 520
-              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_Title(productName: productName, isCompliant: isCompliant), const SizedBox(height: 14), details])
-              : Row(children: [Expanded(child: _Title(productName: productName, isCompliant: isCompliant)), details]);
-        },
-      ),
-    );
-  }
-}
-
-class _Title extends StatelessWidget {
-  const _Title({required this.productName, required this.isCompliant});
-  final String productName;
-  final bool isCompliant;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 22,
-          backgroundColor: isCompliant ? const Color(0xFFE6F3EA) : const Color(0xFFFFF0DD),
-          child: Icon(
-            isCompliant ? Icons.check_rounded : Icons.priority_high_rounded,
-            color: isCompliant ? const Color(0xFF287A55) : const Color(0xFFB86512),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Inspection details', style: TextStyle(fontSize: 11, color: Color(0xFF68716D))),
-              const SizedBox(height: 2),
-              Text(productName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF172033)),),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Meta extends StatelessWidget {
-  const _Meta({required this.label, required this.value, this.color});
-  final String label;
-  final String value;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFF8090A4))), const SizedBox(height: 3), Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color ?? const Color(0xFF172033)))]);
-}
-
-class _ProductInformation extends StatelessWidget {
-  const _ProductInformation({required this.inspection});
-  final Map<String, dynamic> inspection;
-
-  @override
-  Widget build(BuildContext context) {
-    final fields = [
-      ('MRP', inspection['mrp']),
-      ('Net quantity', inspection['net_quantity']),
-      ('Manufacturer', inspection['manufacturer']),
-      ('Address', inspection['address']),
-      ('Packing date', inspection['packing_date']),
-      ('Customer care', inspection['customer_care']),
-    ];
-    return _ReportSection(
-      title: 'Product Information',
-      icon: Icons.inventory_2_outlined,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 760 ? 3 : constraints.maxWidth >= 440 ? 2 : 1;
-          return GridView.count(
-            crossAxisCount: columns,
-            crossAxisSpacing: 24,
-            mainAxisSpacing: 16,
-            childAspectRatio: columns == 1 ? 5.5 : 3.2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: fields.map((field) => _Field(label: field.$1, value: _text(field.$2))).toList(),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  const _Field({required this.label, required this.value});
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFF8090A4))), const SizedBox(height: 4), Text(value, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF344054), fontWeight: FontWeight.w600))]);
-}
-
-class _InformationSection extends StatelessWidget {
-  const _InformationSection({required this.title, required this.icon, required this.value, this.accent});
-  final String title;
-  final IconData icon;
-  final String value;
-  final Color? accent;
-  @override
-  Widget build(BuildContext context) => _ReportSection(title: title, icon: icon, value: value, accent: accent);
-}
-
-class _ReportSection extends StatelessWidget {
-  const _ReportSection({required this.title, required this.icon, this.value, this.child, this.accent});
-  final String title;
-  final IconData icon;
-  final String? value;
-  final Widget? child;
-  final Color? accent;
-
-  @override
-  Widget build(BuildContext context) => _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Icon(icon, size: 17, color: accent ?? const Color(0xFF2964D8)), const SizedBox(width: 7), Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF172033)))]), const SizedBox(height: 12), child ?? Text(value ?? 'Not available', style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF344054)))]));
-}
-
 class _ProductImage extends StatelessWidget {
   const _ProductImage({required this.imageUrl});
   final String imageUrl;
@@ -228,37 +230,115 @@ class _ProductImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = Uri.tryParse(imageUrl);
-    final valid = uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
-    return _Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Row(children: [Icon(Icons.image_outlined, size: 17, color: Color(0xFF2964D8)), SizedBox(width: 7), Text('Product Image', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF172033)))]), const SizedBox(height: 12), ClipRRect(borderRadius: BorderRadius.circular(7), child: valid ? Image.network(imageUrl, height: 220, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, error, stackTrace) => const _UnavailableImage()) : const _UnavailableImage())]));
+    final valid = uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+
+    return VeriqoPanel(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        child: valid
+            ? Image.network(
+                imageUrl,
+                height: 220,
+                width: double.infinity,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const _UnavailableImage(),
+              )
+            : const _UnavailableImage(),
+      ),
+    );
   }
 }
 
 class _UnavailableImage extends StatelessWidget {
   const _UnavailableImage();
+
   @override
-  Widget build(BuildContext context) => Container(height: 180, width: double.infinity, color: const Color(0xFFF3F6F9), child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.image_not_supported_outlined, size: 38, color: Color(0xFF8090A4)), SizedBox(height: 8), Text('Image unavailable', style: TextStyle(fontSize: 12, color: Color(0xFF68716D)))]));
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return Container(
+      height: 160,
+      width: double.infinity,
+      color: c.sunken,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.image_not_supported_outlined, size: 32, color: c.ink3),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Image unavailable',
+            style: AppTypography.ui(fontSize: 13, color: c.ink3),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFFB9D0E6))), child: child);
-}
-
-String _text(Object? value, {String fallback = 'Not available'}) {
+String _text(Object? value, {String fallback = ''}) {
   if (value == null) return fallback;
   final text = value.toString().trim();
   return text.isEmpty ? fallback : text;
 }
 
-String _displayValue(Object? value) {
-  if (value == null) return 'Not available';
-  if (value is String) return value.trim().isEmpty ? 'Not available' : value;
-  if (value is Map || value is List) return const JsonEncoder.withIndent('  ').convert(value);
-  return _text(value);
+List<String> _parseList(Object? value) {
+  if (value == null) return const [];
+  Object? resolved = value;
+  if (resolved is String) {
+    final trimmed = resolved.trim();
+    if (trimmed.isEmpty) return const [];
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        resolved = jsonDecode(trimmed);
+      } on FormatException {
+        return [trimmed];
+      }
+    } else {
+      return [trimmed];
+    }
+  }
+  if (resolved is List) {
+    final out = <String>[];
+    for (final item in resolved) {
+      if (item is Map) {
+        final title = item['title']?.toString().trim() ?? '';
+        final desc = (item['description'] ?? item['message'] ?? item['issue'] ?? '')
+            .toString()
+            .trim();
+        if (title.isNotEmpty && desc.isNotEmpty) {
+          out.add('$title: $desc');
+        } else if (title.isNotEmpty) {
+          out.add(title);
+        } else if (desc.isNotEmpty) {
+          out.add(desc);
+        }
+      } else {
+        final s = item.toString().trim();
+        if (s.isNotEmpty) out.add(s);
+      }
+    }
+    return out;
+  }
+  return [resolved.toString()];
 }
 
-DateTime? _dateTime(Object? value) => DateTime.tryParse(value?.toString() ?? '');
+String _displayValue(Object? value) {
+  if (value == null) return 'Not available';
+  final list = _parseList(value);
+  if (list.isEmpty) return 'Not available';
+  return list.join('\n');
+}
 
-String _formatDateTime(DateTime? value) => value == null ? 'Not available' : '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+DateTime? _dateTime(Object? value) =>
+    DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+
+String _formatDateTime(DateTime? value) {
+  if (value == null) return 'Unavailable';
+  final d = value.day.toString().padLeft(2, '0');
+  final m = value.month.toString().padLeft(2, '0');
+  final h = value.hour.toString().padLeft(2, '0');
+  final min = value.minute.toString().padLeft(2, '0');
+  return '$d/$m/${value.year} $h:$min';
+}

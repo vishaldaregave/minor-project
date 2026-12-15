@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../services/authority_api_service.dart';
+import '../../theme/veriqo_theme.dart';
+import '../../widgets/officer_tag.dart';
+import '../../widgets/state_views.dart';
+import '../../widgets/status_chip.dart';
 
 class AuthorityCasesScreen extends StatefulWidget {
   final AuthorityApiService? apiService;
@@ -37,154 +41,76 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F3),
-      body: SafeArea(
-        child: Column(
+      appBar: AppBar(
+        title: const Row(
           children: [
-            _buildTopBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(),
-                    const SizedBox(height: 16),
-                    _buildFilters(),
-                    const SizedBox(height: 20),
-                    _buildCaseList(),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE4E7EC))),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            const Icon(Icons.shield_outlined, color: Color(0xFF183B32), size: 20),
-            const SizedBox(width: 8),
-            const Text(
-              'VERIQOO',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5),
-            ),
-            const SizedBox(width: 24),
-            _navTab('Dashboard', false, () => Navigator.of(context).pushReplacementNamed('/dashboard')),
-            _navTab('Authority Cases', true, null),
-            _navTab('Products', false, () => Navigator.of(context).pushReplacementNamed('/products')),
-            _navTab('Inspections', false, () => Navigator.of(context).pushReplacementNamed('/inspections')),
-            const SizedBox(width: 16),
-            const CircleAvatar(
-              radius: 12,
-              backgroundColor: Color(0xFF183B32),
-              child: Icon(Icons.security, size: 14, color: Colors.white),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _navTab(String label, bool active, VoidCallback? onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: active
-              ? BoxDecoration(
-                  color: const Color(0xFFE8F0FF),
-                  border: Border.all(color: const Color(0xFF80A9FF)),
-                  borderRadius: BorderRadius.circular(4),
-                )
-              : null,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: active ? const Color(0xFF2964D8) : const Color(0xFF344054),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              Text(
+            Flexible(
+              child: Text(
                 'Authority Case Queue',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF17201D),
-                ),
+                overflow: TextOverflow.ellipsis,
               ),
-              SizedBox(height: 4),
-              Text(
-                'Manage and investigate consumer complaints verified within your legal metrology jurisdiction.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF68716D)),
-              ),
+            ),
+            SizedBox(width: AppSpacing.sm),
+            OfficerTag(),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: _loadCases,
+            icon: Icon(Icons.refresh_outlined, color: c.ink2),
+            tooltip: 'Refresh Queue',
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: c.brand,
+          onRefresh: () async {
+            _loadCases();
+            await _casesFuture;
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xxl,
+            ),
+            children: [
+              const AuthorityTabStrip(active: AuthoritySection.cases),
+              const SizedBox(height: AppSpacing.md),
+              _buildFilters(),
+              const SizedBox(height: AppSpacing.md),
+              _buildCaseList(),
             ],
           ),
         ),
-        IconButton(
-          onPressed: _loadCases,
-          icon: const Icon(Icons.refresh_rounded, color: Color(0xFF183B32)),
-          tooltip: 'Refresh Queue',
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildFilters() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
+    final c = context.appColors;
+    return VeriqoPanel(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
       ),
       child: Wrap(
-        spacing: 12,
-        runSpacing: 10,
+        spacing: AppSpacing.md,
+        runSpacing: AppSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Text('Filters:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           DropdownButton<String?>(
             value: _statusFilter,
-            hint: const Text('All Statuses', style: TextStyle(fontSize: 12)),
+            hint: Text('All Statuses', style: AppTypography.ui(fontSize: 13, color: c.ink2)),
             underline: const SizedBox(),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('All Statuses', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: 'SUBMITTED', child: Text('SUBMITTED', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: 'UNDER_REVIEW', child: Text('UNDER_REVIEW', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: 'ACTION_TAKEN', child: Text('ACTION_TAKEN', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: 'RESOLVED', child: Text('RESOLVED', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: 'REJECTED', child: Text('REJECTED', style: TextStyle(fontSize: 12))),
+            items: [
+              DropdownMenuItem(value: null, child: Text('All Statuses', style: AppTypography.ui(fontSize: 13))),
+              for (final s in const ['SUBMITTED', 'UNDER_REVIEW', 'ACTION_TAKEN', 'RESOLVED', 'REJECTED'])
+                DropdownMenuItem(value: s, child: Text(s, style: AppTypography.mono(fontSize: 12))),
             ],
             onChanged: (val) {
               setState(() => _statusFilter = val);
@@ -193,12 +119,12 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
           ),
           DropdownButton<bool?>(
             value: _assignedFilter,
-            hint: const Text('All Assignments', style: TextStyle(fontSize: 12)),
+            hint: Text('All Assignments', style: AppTypography.ui(fontSize: 13, color: c.ink2)),
             underline: const SizedBox(),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('All Assignments', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: true, child: Text('Assigned', style: TextStyle(fontSize: 12))),
-              DropdownMenuItem(value: false, child: Text('Unassigned', style: TextStyle(fontSize: 12))),
+            items: [
+              DropdownMenuItem(value: null, child: Text('All Assignments', style: AppTypography.ui(fontSize: 13))),
+              DropdownMenuItem(value: true, child: Text('Assigned', style: AppTypography.ui(fontSize: 13))),
+              DropdownMenuItem(value: false, child: Text('Unassigned', style: AppTypography.ui(fontSize: 13))),
             ],
             onChanged: (val) {
               setState(() => _assignedFilter = val);
@@ -210,12 +136,13 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
             children: [
               Checkbox(
                 value: _myCasesOnly,
+                activeColor: c.brand,
                 onChanged: (val) {
                   setState(() => _myCasesOnly = val ?? false);
                   _loadCases();
                 },
               ),
-              const Text('My Assigned Cases Only', style: TextStyle(fontSize: 12)),
+              Text('My Cases', style: AppTypography.ui(fontSize: 13, color: c.ink2)),
             ],
           ),
         ],
@@ -224,6 +151,7 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
   }
 
   Widget _buildCaseList() {
+    final c = context.appColors;
     return FutureBuilder<List<AuthorityCaseSummary>>(
       future: _casesFuture,
       builder: (context, snapshot) {
@@ -238,77 +166,23 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
 
         if (snapshot.hasError) {
           final err = snapshot.error;
-          final isForbidden = err is AuthorityApiException && (err.statusCode == 403 || err.statusCode == 401);
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isForbidden ? const Color(0xFFFEF3F2) : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isForbidden ? const Color(0xFFFECDCA) : const Color(0xFFE4E7EC)),
-            ),
-            child: Column(
-              children: [
-                Icon(
-                  isForbidden ? Icons.gpp_bad_outlined : Icons.error_outline_rounded,
-                  color: isForbidden ? const Color(0xFFB42318) : const Color(0xFFD92D20),
-                  size: 44,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  isForbidden ? 'Access Denied' : 'Failed to Load Cases',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: isForbidden ? const Color(0xFFB42318) : const Color(0xFF17201D),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  err is AuthorityApiException ? err.message : err.toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF475467)),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: _loadCases,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Try Again'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF183B32),
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ],
-            ),
+          final isForbidden = err is AuthorityApiException &&
+              (err.statusCode == 403 || err.statusCode == 401);
+          return ErrorState(
+            title: isForbidden ? 'Access Denied' : 'Failed to Load Cases',
+            message: err is AuthorityApiException ? err.message : err.toString(),
+            icon: isForbidden ? Icons.gpp_bad_outlined : Icons.error_outline_rounded,
+            onRetry: _loadCases,
           );
         }
 
         final cases = snapshot.data ?? [];
         if (cases.isEmpty) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(40),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE4E7EC)),
-            ),
-            child: Column(
-              children: const [
-                Icon(Icons.inbox_outlined, size: 48, color: Color(0xFF98A2B3)),
-                SizedBox(height: 12),
-                Text(
-                  'No cases found in this jurisdiction queue.',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF344054)),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Complaints submitted by consumers will appear here once verified against your jurisdiction.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF667085)),
-                ),
-              ],
-            ),
+          return const EmptyState(
+            icon: Icons.inbox_outlined,
+            title: 'No cases found in this jurisdiction queue.',
+            message:
+                'Complaints submitted by consumers will appear here once verified against your jurisdiction.',
           );
         }
 
@@ -316,140 +190,116 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: cases.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final c = cases[index];
-            return _buildCaseCard(c);
-          },
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (context, index) => _buildCaseCard(c, cases[index]),
         );
       },
     );
   }
 
-  Widget _buildCaseCard(AuthorityCaseSummary c) {
-    Color statusColor;
-    Color statusBg;
-    switch (c.status) {
-      case 'SUBMITTED':
-        statusColor = const Color(0xFF344054);
-        statusBg = const Color(0xFFF2F4F7);
-        break;
-      case 'UNDER_REVIEW':
-        statusColor = const Color(0xFFB54708);
-        statusBg = const Color(0xFFFEF0C7);
-        break;
-      case 'ACTION_TAKEN':
-        statusColor = const Color(0xFF175CD3);
-        statusBg = const Color(0xFFEFF8FF);
-        break;
-      case 'RESOLVED':
-        statusColor = const Color(0xFF027A48);
-        statusBg = const Color(0xFFECFDF3);
-        break;
-      case 'REJECTED':
-        statusColor = const Color(0xFFB42318);
-        statusBg = const Color(0xFFFEF3F2);
-        break;
-      default:
-        statusColor = const Color(0xFF344054);
-        statusBg = const Color(0xFFF2F4F7);
-    }
+  Widget _buildCaseCard(AppColors c, AuthorityCaseSummary item) {
+    final StatusKind statusKind = switch (item.status) {
+      'UNDER_REVIEW' => StatusKind.needsReview,
+      'ACTION_TAKEN' => StatusKind.info,
+      'RESOLVED' => StatusKind.compliant,
+      'REJECTED' => StatusKind.violation,
+      _ => StatusKind.info,
+    };
 
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: Color(0xFFE4E7EC)),
-      ),
+    final SeverityLevel priority = switch (item.issueType) {
+      'PRICE_TAMPERING' || 'EXPIRED_PRODUCT' => SeverityLevel.critical,
+      'WEIGHT_SHORTAGE' || 'MISSING_MANDATORY_INFO' => SeverityLevel.major,
+      _ => SeverityLevel.minor,
+    };
+    final String priorityLabel = switch (priority) {
+      SeverityLevel.critical => 'High Priority',
+      SeverityLevel.major => 'Medium Priority',
+      SeverityLevel.minor => 'Standard',
+    };
+
+    final int stepIndex = switch (item.status) {
+      'UNDER_REVIEW' => 1,
+      'ACTION_TAKEN' || 'RESOLVED' => 2,
+      _ => 0,
+    };
+
+    final age = _ageLabel(item.createdAt);
+
+    return VeriqoPanel(
+      padding: EdgeInsets.zero,
       child: InkWell(
         onTap: () {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => AuthorityCaseDetailScreen(
-                caseId: c.id,
+                caseId: item.id,
                 apiService: _api,
                 onStateChanged: _loadCases,
               ),
             ),
           );
         },
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
-                      c.title,
-                      style: const TextStyle(
-                        fontSize: 15,
+                      item.title,
+                      style: AppTypography.ui(
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF101828),
+                        color: c.ink,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      c.status,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _chip(Icons.category_outlined, c.issueType),
-                  const SizedBox(width: 8),
-                  _chip(Icons.location_on_outlined, '${c.stateCode ?? "IN"} / ${c.districtCode ?? "STATEWIDE"}'),
-                  const SizedBox(width: 8),
-                  _chip(Icons.account_balance_outlined, c.department),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1, color: Color(0xFFF2F4F7)),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        c.assignedOfficerId != null ? Icons.person : Icons.person_outline,
-                        size: 14,
-                        color: c.assignedOfficerId != null ? const Color(0xFF175CD3) : const Color(0xFF667085),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        c.assignedOfficerId != null ? 'Assigned' : 'Unassigned',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: c.assignedOfficerId != null ? const Color(0xFF175CD3) : const Color(0xFF667085),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(width: AppSpacing.sm),
                   Text(
-                    'Submitted: ${c.createdAt.toLocal().toString().split('.').first}',
-                    style: const TextStyle(fontSize: 10, color: Color(0xFF98A2B3)),
+                    age,
+                    style: AppTypography.mono(fontSize: 11.5, color: c.ink3),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  StatusChip(compact: true, label: item.status, kind: statusKind),
+                  SeverityBadge(severity: priority, customLabel: priorityLabel),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // STEP PROGRESS: Reported > Under review > Action taken
+              _CaseStepProgress(activeStep: stepIndex),
+
+              const SizedBox(height: AppSpacing.md),
+              Divider(height: 1, color: c.hairline),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _metaItem(c, Icons.account_balance_outlined, item.department),
+                  _metaItem(
+                    c,
+                    Icons.location_on_outlined,
+                    '${item.stateCode ?? "IN"} / ${item.districtCode ?? "STATEWIDE"}',
+                  ),
+                  _metaItem(
+                    c,
+                    item.assignedOfficerId != null ? Icons.person : Icons.person_outline,
+                    item.assignedOfficerId != null ? 'Assigned' : 'Unassigned',
+                    color: item.assignedOfficerId != null ? c.info : c.ink3,
                   ),
                 ],
               ),
@@ -460,22 +310,79 @@ class _AuthorityCasesScreenState extends State<AuthorityCasesScreen> {
     );
   }
 
-  Widget _chip(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: const Color(0xFFEAECF0)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: const Color(0xFF475467)),
-          const SizedBox(width: 3),
-          Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF344054))),
+  Widget _metaItem(AppColors c, IconData icon, String label, {Color? color}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color ?? c.ink3),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: AppTypography.mono(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: color ?? c.ink2,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _ageLabel(DateTime createdAt) {
+    final diff = DateTime.now().difference(createdAt.toLocal());
+    if (diff.inMinutes < 60) return '${diff.inMinutes.clamp(1, 59)}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+}
+
+class _CaseStepProgress extends StatelessWidget {
+  const _CaseStepProgress({required this.activeStep});
+  final int activeStep;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    const steps = ['Reported', 'Under review', 'Action taken'];
+
+    return Row(
+      children: [
+        for (int i = 0; i < steps.length; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: Container(
+                height: 2,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                color: i <= activeStep ? c.brand : c.hairline,
+              ),
+            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i <= activeStep ? c.brand : c.sunken,
+                  border: Border.all(
+                    color: i <= activeStep ? c.brand : c.hairline,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                steps[i],
+                style: AppTypography.ui(
+                  fontSize: 11.5,
+                  fontWeight: i <= activeStep ? FontWeight.w600 : FontWeight.w400,
+                  color: i <= activeStep ? c.ink : c.ink3,
+                ),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -541,7 +448,8 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
       await widget.apiService.assignOfficer(
         caseId: widget.caseId,
         expectUnassigned: isCurrentlyUnassigned,
-        expectedAssignedOfficerId: isCurrentlyUnassigned ? null : caseDetail.assignedOfficerId,
+        expectedAssignedOfficerId:
+            isCurrentlyUnassigned ? null : caseDetail.assignedOfficerId,
       );
 
       if (!mounted) return;
@@ -553,7 +461,8 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
     } on AuthorityApiException catch (e) {
       setState(() {
         if (e.statusCode == 409) {
-          _actionError = 'Assignment conflict: the case assignment was changed concurrently by another operation. Please review the updated case state.';
+          _actionError =
+              'Assignment conflict: the case assignment was changed concurrently by another operation. Please review the updated case state.';
         } else {
           _actionError = e.message;
         }
@@ -573,7 +482,10 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
       return;
     }
     if (text.length > 5000) {
-      setState(() => _actionError = 'Investigation note exceeds maximum length of 5000 characters.');
+      setState(
+        () => _actionError =
+            'Investigation note exceeds maximum length of 5000 characters.',
+      );
       return;
     }
 
@@ -599,12 +511,19 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
     }
   }
 
-  Future<void> _handleStatusTransition(AuthorityCaseDetail caseDetail, String targetStatus) async {
+  Future<void> _handleStatusTransition(
+    AuthorityCaseDetail caseDetail,
+    String targetStatus,
+  ) async {
     final resolution = _resolutionController.text.trim();
-    final requiresResolution = ['ACTION_TAKEN', 'RESOLVED', 'REJECTED'].contains(targetStatus);
+    final requiresResolution =
+        ['ACTION_TAKEN', 'RESOLVED', 'REJECTED'].contains(targetStatus);
 
     if (requiresResolution && resolution.isEmpty) {
-      setState(() => _actionError = 'Resolution notes are required when moving to $targetStatus.');
+      setState(
+        () => _actionError =
+            'Resolution notes are required when moving to $targetStatus.',
+      );
       return;
     }
 
@@ -623,7 +542,7 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
 
       _resolutionController.clear();
       if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop(); // dismiss modal
+      Navigator.of(context, rootNavigator: true).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Case status transitioned to $targetStatus.')),
       );
@@ -632,7 +551,8 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
     } on AuthorityApiException catch (e) {
       setState(() {
         if (e.statusCode == 409) {
-          _actionError = 'Status conflict: the case status has changed concurrently. Case details have been refreshed.';
+          _actionError =
+              'Status conflict: the case status has changed concurrently. Case details have been refreshed.';
         } else {
           _actionError = e.message;
         }
@@ -651,53 +571,79 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
 
     if (validTargets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No status transitions available for terminal status.')),
+        const SnackBar(
+          content: Text('No status transitions available for terminal status.'),
+        ),
       );
       return;
     }
 
     String selectedTarget = validTargets.first;
+    final c = context.appColors;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Update Case Status', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          title: Text(
+            'Update Case Status',
+            style: AppTypography.ui(fontSize: 16, fontWeight: FontWeight.w700, color: c.ink),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Current Status: ${caseDetail.status}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              const SizedBox(height: 12),
-              const Text('Target Status:', style: TextStyle(fontSize: 12)),
+              Text(
+                'Current Status: ${caseDetail.status}',
+                style: AppTypography.mono(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.ink),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text('Target Status:', style: AppTypography.ui(fontSize: 12.5, color: c.ink2)),
               DropdownButton<String>(
                 value: selectedTarget,
                 isExpanded: true,
-                items: validTargets.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
+                items: validTargets
+                    .map((s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(s, style: AppTypography.mono(fontSize: 12.5)),
+                        ))
+                    .toList(),
                 onChanged: (val) {
                   if (val != null) setDialogState(() => selectedTarget = val);
                 },
               ),
-              const SizedBox(height: 12),
-              const Text('Resolution Notes / Action Summary:', style: TextStyle(fontSize: 12)),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Resolution Notes / Action Summary:',
+                style: AppTypography.ui(fontSize: 12.5, color: c.ink2),
+              ),
+              const SizedBox(height: AppSpacing.xs),
               TextField(
                 controller: _resolutionController,
                 maxLines: 3,
+                style: AppTypography.ui(fontSize: 13.5, color: c.ink),
                 decoration: const InputDecoration(
-                  hintText: 'Enter substantive explanation of regulatory findings or actions taken...',
-                  hintStyle: TextStyle(fontSize: 11),
-                  border: OutlineInputBorder(),
+                  hintText: 'Enter regulatory findings or actions taken...',
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: _isTransitioning ? null : () => _handleStatusTransition(caseDetail, selectedTarget),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF183B32), foregroundColor: Colors.white),
-              child: _isTransitioning ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Apply Transition'),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: _isTransitioning
+                  ? null
+                  : () => _handleStatusTransition(caseDetail, selectedTarget),
+              child: _isTransitioning
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: c.onBrand),
+                    )
+                  : const Text('Apply Transition'),
             ),
           ],
         ),
@@ -720,13 +666,18 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F3),
       appBar: AppBar(
-        title: const Text('Investigation Case Details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
+        title: const Row(
+          children: [
+            Flexible(
+              child: Text('Investigation Case Details', overflow: TextOverflow.ellipsis),
+            ),
+            SizedBox(width: AppSpacing.sm),
+            OfficerTag(),
+          ],
+        ),
       ),
       body: FutureBuilder<AuthorityCaseDetail>(
         future: _detailFuture,
@@ -737,50 +688,42 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
 
           if (snapshot.hasError) {
             final err = snapshot.error;
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, color: Color(0xFFD92D20), size: 48),
-                    const SizedBox(height: 12),
-                    Text(err is AuthorityApiException ? err.message : err.toString(), textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    ElevatedButton(onPressed: _loadAll, child: const Text('Retry')),
-                  ],
-                ),
+            return Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ErrorState(
+                title: 'Could not load case details',
+                message: err is AuthorityApiException ? err.message : err.toString(),
+                onRetry: _loadAll,
               ),
             );
           }
 
           final caseDetail = snapshot.data!;
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (_actionError != null) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3F2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFECDCA)),
+                  VeriqoPanel(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    backgroundColor: c.violationContainer,
+                    borderColor: c.violation.withValues(alpha: 0.4),
+                    child: Text(
+                      _actionError!,
+                      style: AppTypography.ui(fontSize: 13, color: c.onViolationContainer),
                     ),
-                    child: Text(_actionError!, style: const TextStyle(color: Color(0xFFB42318), fontSize: 12)),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpacing.md),
                 ],
                 _buildOverviewCard(caseDetail),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 _buildEvidenceCard(caseDetail),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 _buildActionsCard(caseDetail),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 _buildNotesCard(),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 _buildAuditTimelineCard(),
               ],
             ),
@@ -790,15 +733,9 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
     );
   }
 
-  Widget _buildOverviewCard(AuthorityCaseDetail c) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
+  Widget _buildOverviewCard(AuthorityCaseDetail item) {
+    final c = context.appColors;
+    return VeriqoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -806,40 +743,40 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Case #${c.id.substring(0, 8)}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF475467)),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF2F4F7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  c.status,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF344054)),
+                'Case #${item.id.substring(0, 8)}',
+                style: AppTypography.mono(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: c.ink3,
                 ),
               ),
+              StatusChip(compact: true, label: item.status, kind: StatusKind.info),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(c.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF101828))),
-          const SizedBox(height: 8),
-          Text(c.description, style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF344054))),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: Color(0xFFF2F4F7)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            item.title,
+            style: AppTypography.display(fontSize: 20, fontWeight: FontWeight.w600, color: c.ink),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            item.description,
+            style: AppTypography.ui(fontSize: 14, color: c.ink2),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Divider(height: 1, color: c.hairline),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
-            spacing: 16,
-            runSpacing: 8,
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.sm,
             children: [
-              _infoRow('Department', c.department),
-              _infoRow('State', c.stateCode ?? 'N/A'),
-              _infoRow('District', c.districtCode ?? 'STATEWIDE'),
-              _infoRow('Verified Jurisdiction', c.jurisdictionVerified ? 'YES' : 'NO'),
-              _infoRow('Assigned Officer', c.assignedOfficerId ?? 'Unassigned'),
-              if (c.savedProductId != null) _infoRow('Saved Product ID', c.savedProductId!),
-              if (c.inspectionId != null) _infoRow('Inspection Ref', c.inspectionId!),
+              _infoRow('Department', item.department),
+              _infoRow('State', item.stateCode ?? 'N/A'),
+              _infoRow('District', item.districtCode ?? 'STATEWIDE'),
+              _infoRow('Verified Jurisdiction', item.jurisdictionVerified ? 'YES' : 'NO'),
+              _infoRow('Assigned Officer', item.assignedOfficerId ?? 'Unassigned'),
+              if (item.savedProductId != null) _infoRow('Saved Product ID', item.savedProductId!),
+              if (item.inspectionId != null) _infoRow('Inspection Ref', item.inspectionId!),
             ],
           ),
         ],
@@ -848,53 +785,46 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
   }
 
   Widget _infoRow(String label, String value) {
+    final c = context.appColors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF667085))),
+        Text(label, style: AppTypography.ui(fontSize: 11.5, color: c.ink3)),
         const SizedBox(height: 2),
-        Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF101828))),
+        Text(value, style: AppTypography.mono(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.ink)),
       ],
     );
   }
 
-  Widget _buildEvidenceCard(AuthorityCaseDetail c) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
+  Widget _buildEvidenceCard(AuthorityCaseDetail item) {
+    final c = context.appColors;
+    return VeriqoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Consumer Evidence', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF101828))),
-          const SizedBox(height: 10),
-          if (c.evidenceImages.isEmpty)
-            const Text('No evidence images attached to this complaint.', style: TextStyle(fontSize: 12, color: Color(0xFF667085)))
+          Text('Consumer Evidence', style: AppTypography.ui(fontSize: 15, fontWeight: FontWeight.w700, color: c.ink)),
+          const SizedBox(height: AppSpacing.sm),
+          if (item.evidenceImages.isEmpty)
+            Text('No evidence images attached to this complaint.', style: AppTypography.ui(fontSize: 13, color: c.ink3))
           else
             Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: c.evidenceImages.map((img) {
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: item.evidenceImages.map((img) {
                 final url = (img is Map<String, dynamic> ? img['url'] : img.toString()) as String?;
-                if (url == null || url.isEmpty) {
-                  return const SizedBox();
-                }
+                if (url == null || url.isEmpty) return const SizedBox.shrink();
                 return ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.input),
                   child: Image.network(
                     url,
-                    width: 90,
-                    height: 90,
+                    width: 88,
+                    height: 88,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 90,
-                      height: 90,
-                      color: const Color(0xFFF2F4F7),
-                      child: const Icon(Icons.broken_image, size: 24, color: Color(0xFF98A2B3)),
+                    errorBuilder: (_, _, _) => Container(
+                      width: 88,
+                      height: 88,
+                      color: c.sunken,
+                      child: Icon(Icons.broken_image_outlined, size: 22, color: c.ink3),
                     ),
                   ),
                 );
@@ -905,40 +835,27 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
     );
   }
 
-  Widget _buildActionsCard(AuthorityCaseDetail c) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
+  Widget _buildActionsCard(AuthorityCaseDetail item) {
+    final c = context.appColors;
+    return VeriqoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Operational Actions', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF101828))),
-          const SizedBox(height: 12),
+          Text('Operational Actions', style: AppTypography.ui(fontSize: 15, fontWeight: FontWeight.w700, color: c.ink)),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
-            spacing: 12,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              ElevatedButton.icon(
-                onPressed: _isAssigning ? null : () => _handleSelfAssign(c),
-                icon: const Icon(Icons.assignment_ind_outlined, size: 16),
-                label: Text(c.assignedOfficerId == null ? 'Assign to Me' : 'Reassign to Me'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF183B32),
-                  foregroundColor: Colors.white,
-                ),
+              FilledButton.icon(
+                onPressed: _isAssigning ? null : () => _handleSelfAssign(item),
+                icon: const Icon(Icons.assignment_ind_outlined, size: 17),
+                label: Text(item.assignedOfficerId == null ? 'Assign to Me' : 'Reassign to Me'),
               ),
               OutlinedButton.icon(
-                onPressed: _isTransitioning ? null : () => _showTransitionDialog(c),
-                icon: const Icon(Icons.published_with_changes_outlined, size: 16),
+                onPressed: _isTransitioning ? null : () => _showTransitionDialog(item),
+                icon: const Icon(Icons.published_with_changes_outlined, size: 17),
                 label: const Text('Update Status'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF183B32),
-                ),
               ),
             ],
           ),
@@ -948,46 +865,45 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
   }
 
   Widget _buildNotesCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
+    final c = context.appColors;
+    return VeriqoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Text('Confidential Investigation Notes', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF101828))),
-              Text('INTERNAL ONLY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB42318))),
+            children: [
+              Expanded(
+                child: Text(
+                  'Confidential Investigation Notes',
+                  style: AppTypography.ui(fontSize: 15, fontWeight: FontWeight.w700, color: c.ink),
+                ),
+              ),
+              Text(
+                'INTERNAL ONLY',
+                style: AppTypography.mono(fontSize: 11, fontWeight: FontWeight.w700, color: c.violation),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _noteController,
             maxLines: 3,
+            style: AppTypography.ui(fontSize: 13.5, color: c.ink),
             decoration: const InputDecoration(
-              hintText: 'Record internal findings, inspection logs, or enforcement notes (1-5000 chars)...',
-              hintStyle: TextStyle(fontSize: 11),
-              border: OutlineInputBorder(),
+              hintText: 'Record internal findings or enforcement notes...',
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Align(
             alignment: Alignment.centerRight,
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: _isSubmittingNote ? null : _handleAddNote,
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF183B32), foregroundColor: Colors.white),
               child: _isSubmittingNote
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Text('Add Note'),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           FutureBuilder<List<CaseNote>>(
             future: _notesFuture,
             builder: (context, snapshot) {
@@ -996,33 +912,25 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
               }
               final notes = snapshot.data ?? [];
               if (notes.isEmpty) {
-                return const Text('No internal notes recorded yet.', style: TextStyle(fontSize: 12, color: Color(0xFF667085)));
+                return Text('No internal notes recorded yet.', style: AppTypography.ui(fontSize: 13, color: c.ink3));
               }
               return ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: notes.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => Divider(height: AppSpacing.lg, color: c.hairline),
                 itemBuilder: (context, idx) {
                   final n = notes[idx];
-                  return Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF9FAFB),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFEAECF0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(n.noteText, style: const TextStyle(fontSize: 12, color: Color(0xFF344054))),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Recorded by ${n.authorId.substring(0, 8)} at ${n.createdAt.toLocal().toString().split('.').first}',
-                          style: const TextStyle(fontSize: 10, color: Color(0xFF98A2B3)),
-                        ),
-                      ],
-                    ),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(n.noteText, style: AppTypography.ui(fontSize: 13.5, color: c.ink2)),
+                      const SizedBox(height: 4),
+                      Text(
+                        'By ${n.authorId.substring(0, 8)} · ${n.createdAt.toLocal().toString().split('.').first}',
+                        style: AppTypography.mono(fontSize: 11, color: c.ink3),
+                      ),
+                    ],
                   );
                 },
               );
@@ -1034,19 +942,13 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
   }
 
   Widget _buildAuditTimelineCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE4E7EC)),
-      ),
+    final c = context.appColors;
+    return VeriqoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Case Audit Timeline', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF101828))),
-          const SizedBox(height: 12),
+          Text('Case Audit Timeline', style: AppTypography.ui(fontSize: 15, fontWeight: FontWeight.w700, color: c.ink)),
+          const SizedBox(height: AppSpacing.md),
           FutureBuilder<List<CaseAuditEvent>>(
             future: _auditFuture,
             builder: (context, snapshot) {
@@ -1055,36 +957,40 @@ class _AuthorityCaseDetailScreenState extends State<AuthorityCaseDetailScreen> {
               }
               final events = snapshot.data ?? [];
               if (events.isEmpty) {
-                return const Text('No audit events available.', style: TextStyle(fontSize: 12, color: Color(0xFF667085)));
+                return Text('No audit events available.', style: AppTypography.ui(fontSize: 13, color: c.ink3));
               }
               return ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: events.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (context, idx) {
                   final e = events[idx];
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.circle, size: 8, color: Color(0xFF183B32)),
-                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              e.action,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF101828)),
-                            ),
+                            Text(e.action, style: AppTypography.ui(fontSize: 13, fontWeight: FontWeight.w600, color: c.ink)),
                             if (e.previousState != null || e.newState != null)
                               Text(
                                 '${e.previousState ?? "NONE"} -> ${e.newState ?? "NONE"}',
-                                style: const TextStyle(fontSize: 10, color: Color(0xFF475467)),
+                                style: AppTypography.mono(fontSize: 11, color: c.ink2),
                               ),
                             Text(
-                              'By ${e.actorId.substring(0, 8)} at ${e.createdAt.toLocal().toString().split('.').first}',
-                              style: const TextStyle(fontSize: 10, color: Color(0xFF98A2B3)),
+                              'By ${e.actorId.substring(0, 8)} · ${e.createdAt.toLocal().toString().split('.').first}',
+                              style: AppTypography.mono(fontSize: 11, color: c.ink3),
                             ),
                           ],
                         ),

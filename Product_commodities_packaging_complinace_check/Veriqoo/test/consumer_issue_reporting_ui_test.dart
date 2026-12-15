@@ -605,7 +605,7 @@ void main() {
       );
 
       expect(find.byKey(const Key('report_violation_button')), findsOneWidget);
-      expect(find.text('Report Violation to Legal Metrology'), findsOneWidget);
+      expect(find.text('Submit Complaint'), findsOneWidget);
     });
 
     testWidgets('shows auth required SnackBar when user is not authenticated', (tester) async {

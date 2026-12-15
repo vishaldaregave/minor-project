@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../theme/veriqo_theme.dart';
+import '../../widgets/officer_tag.dart';
+import '../../widgets/state_views.dart';
+import '../../widgets/status_chip.dart';
 import 'inspection_details_screen.dart';
 
 class InspectionsScreen extends StatefulWidget {
@@ -39,14 +43,14 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
     final results = await Future.wait<dynamic>([
       client.from('inspections').select('product_name').count(CountOption.exact),
       client
-        .from('inspections')
-        .select(
-          'product_name, mrp, net_quantity, manufacturer, address, '
-          'packing_date, customer_care, ai_report, image_url, inspected_at, '
-          'is_compliant, missing_information, possible_issues',
-        )
-        .order('inspected_at', ascending: false)
-        .limit(200),
+          .from('inspections')
+          .select(
+            'product_name, mrp, net_quantity, manufacturer, address, '
+            'packing_date, customer_care, ai_report, image_url, inspected_at, '
+            'is_compliant, missing_information, possible_issues',
+          )
+          .order('inspected_at', ascending: false)
+          .limit(200),
     ]);
     return _InspectionData(
       total: (results[0] as PostgrestResponse).count,
@@ -66,8 +70,7 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
   List<Map<String, dynamic>> _filtered(List<Map<String, dynamic>> inspections) {
     final search = _searchController.text.trim().toLowerCase();
     return inspections.where((inspection) {
-      final matchesStatus =
-          _statusFilter == 'All' ||
+      final matchesStatus = _statusFilter == 'All' ||
           (_statusFilter == 'Compliant'
               ? inspection['is_compliant'] == true
               : inspection['is_compliant'] == false);
@@ -84,17 +87,43 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Scaffold(
-      backgroundColor: const Color(0xFFD9E8F6),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Flexible(child: Text('Inspections', overflow: TextOverflow.ellipsis)),
+            SizedBox(width: AppSpacing.sm),
+            OfficerTag(),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: _refresh,
+            tooltip: 'Refresh inspections',
+            icon: Icon(Icons.refresh_outlined, color: c.ink2),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: FutureBuilder<_InspectionData>(
           future: _inspectionsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return ListView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                children: const [SkeletonList(itemCount: 5)],
+              );
             }
             if (snapshot.hasError) {
-              return _ErrorState(error: snapshot.error!, onRetry: _refresh);
+              return Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: ErrorState(
+                  title: 'Unable to load inspections',
+                  message: snapshot.error.toString(),
+                  onRetry: _refresh,
+                ),
+              );
             }
             final inspections = _filtered(snapshot.data?.rows ?? const []);
             return _PageContent(
@@ -116,6 +145,13 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
       ),
     );
   }
+}
+
+class _InspectionData {
+  const _InspectionData({required this.total, required this.rows});
+
+  final int total;
+  final List<Map<String, dynamic>> rows;
 }
 
 class _PageContent extends StatelessWidget {
@@ -143,6 +179,7 @@ class _PageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     final pageCount = inspections.isEmpty
         ? 1
         : (inspections.length / pageSize).ceil();
@@ -152,446 +189,174 @@ class _PageContent extends StatelessWidget {
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1440),
-        child: ListView(
-          padding: const EdgeInsets.all(22),
-          children: [
-            const _TopBar(),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Inspections',
-                        style: TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF16243A),
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Review product inspections and compliance outcomes.',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFF53647A),
-                        ),
-                      ),
-                    ],
-                  ),
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: RefreshIndicator(
+          color: c.brand,
+          onRefresh: onRefresh,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xxl,
+            ),
+            children: [
+              const AuthorityTabStrip(active: AuthoritySection.inspections),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: searchController,
+                style: AppTypography.ui(fontSize: 14, color: c.ink),
+                decoration: InputDecoration(
+                  hintText: 'Search product or manufacturer...',
+                  prefixIcon: Icon(Icons.search_outlined, size: 19, color: c.ink3),
                 ),
-                IconButton(
-                  onPressed: onRefresh,
-                  tooltip: 'Refresh inspections',
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _Toolbar(
-              searchController: searchController,
-              statusFilter: statusFilter,
-              onFilterChanged: onFilterChanged,
-            ),
-            const SizedBox(height: 14),
-            _TablePanel(rows: rows, total: total, filteredCount: inspections.length),
-            const SizedBox(height: 10),
-            _Pagination(
-              page: safePage,
-              pageCount: pageCount,
-              onPageChanged: onPageChanged,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InspectionData {
-  const _InspectionData({required this.total, required this.rows});
-
-  final int total;
-  final List<Map<String, dynamic>> rows;
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 48,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(9),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.square_rounded, color: Color(0xFF6251EF), size: 20),
-        const SizedBox(width: 7),
-        const Text(
-          'LegalMetrology AI',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(width: 26),
-        _Nav(
-          label: 'Dashboard',
-          onTap: () => Navigator.of(context).pushReplacementNamed('/dashboard'),
-        ),
-        _Nav(
-          label: 'Products',
-          onTap: () => Navigator.of(context).pushReplacementNamed('/products'),
-        ),
-        const _Nav(label: 'Inspections', active: true),
-        const _Nav(label: 'Compliance'),
-        const _Nav(label: 'Reports'),
-        const Spacer(),
-        IconButton(
-          onPressed: () {},
-          tooltip: 'Notifications',
-          icon: const Icon(Icons.notifications_none_rounded, size: 17),
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 28, height: 32),
-        ),
-        const Icon(
-          Icons.help_outline_rounded,
-          size: 17,
-          color: Color(0xFF344054),
-        ),
-        const SizedBox(width: 10),
-        const CircleAvatar(
-          radius: 10,
-          backgroundColor: Color(0xFF183B32),
-          child: Icon(Icons.person, size: 13, color: Colors.white),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Nav extends StatelessWidget {
-  const _Nav({required this.label, this.active = false, this.onTap});
-  final String label;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 18),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: active
-            ? BoxDecoration(
-                color: const Color(0xFFE8F0FF),
-                border: Border.all(color: const Color(0xFF80A9FF)),
-                borderRadius: BorderRadius.circular(4),
-              )
-            : null,
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            color: active ? const Color(0xFF2964D8) : const Color(0xFF344054),
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.searchController,
-    required this.statusFilter,
-    required this.onFilterChanged,
-  });
-  final TextEditingController searchController;
-  final String statusFilter;
-  final ValueChanged<String> onFilterChanged;
-
-  @override
-  Widget build(BuildContext context) => _Panel(
-    child: Wrap(
-      spacing: 14,
-      runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: 300,
-          height: 38,
-          child: TextField(
-            controller: searchController,
-            decoration: const InputDecoration(
-              hintText: 'Search product or manufacturer',
-              prefixIcon: Icon(Icons.search_rounded),
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'All', label: Text('All')),
-            ButtonSegment(value: 'Compliant', label: Text('Compliant')),
-            ButtonSegment(value: 'Violation', label: Text('Violation')),
-          ],
-          selected: {statusFilter},
-          onSelectionChanged: (selection) => onFilterChanged(selection.first),
-        ),
-      ],
-    ),
-  );
-}
-
-class _TablePanel extends StatelessWidget {
-  const _TablePanel({required this.rows, required this.total, required this.filteredCount});
-  final List<Map<String, dynamic>> rows;
-  final int total;
-  final int filteredCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Total inspections: $total  |  Showing: $filteredCount',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF53647A)),
-          ),
-          const SizedBox(height: 10),
-          if (rows.isEmpty)
-            const _Empty()
-          else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: 1080,
-                child: Column(
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    const _Line(
-                      cells: [
-                        'PRODUCT',
-                        'MRP',
-                        'NET QUANTITY',
-                        'INSPECTION DATE/TIME',
-                        'RESULT',
-                        'VIOLATIONS',
-                        'ACTION',
-                      ],
-                      header: true,
-                    ),
-                    ...rows.map(
-                      (inspection) => _InspectionLine(inspection: inspection),
+                    for (final f in const ['All', 'Compliant', 'Violation'])
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: ChoiceChip(
+                          label: Text(f),
+                          selected: statusFilter == f,
+                          showCheckmark: false,
+                          onSelected: (_) => onFilterChanged(f),
+                        ),
+                      ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      'Showing ${inspections.length} of $total',
+                      style: AppTypography.mono(fontSize: 12, color: c.ink3),
                     ),
                   ],
                 ),
               ),
-            ),
-        ],
+              const SizedBox(height: AppSpacing.md),
+              if (rows.isEmpty)
+                const EmptyState(
+                  icon: Icons.assignment_outlined,
+                  title: 'No inspections found',
+                  message: 'Adjust your search or status filter.',
+                )
+              else
+                VeriqoPanel(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < rows.length; i++) ...[
+                        if (i > 0) Divider(height: 1, color: c.hairline),
+                        _InspectionListRow(inspection: rows[i]),
+                      ],
+                    ],
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    onPressed: safePage > 0 ? () => onPageChanged(safePage - 1) : null,
+                    icon: const Icon(Icons.chevron_left_rounded),
+                  ),
+                  Text(
+                    '${safePage + 1} / $pageCount',
+                    style: AppTypography.mono(fontSize: 12.5, color: c.ink2),
+                  ),
+                  IconButton(
+                    onPressed: safePage + 1 < pageCount
+                        ? () => onPageChanged(safePage + 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _InspectionLine extends StatelessWidget {
-  const _InspectionLine({required this.inspection});
+class _InspectionListRow extends StatelessWidget {
+  const _InspectionListRow({required this.inspection});
   final Map<String, dynamic> inspection;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     final compliant = inspection['is_compliant'] == true;
-    final date = DateTime.tryParse(
-      inspection['inspected_at']?.toString() ?? '',
-    );
-    final cells = [
-      inspection['product_name']?.toString() ?? 'Unnamed product',
-      inspection['mrp']?.toString() ?? '-',
-      inspection['net_quantity']?.toString() ?? '-',
-      date == null ? '-' : _date(date),
-      compliant ? 'Compliant' : 'Violation',
-      '${_issueCount(inspection['possible_issues'])}',
-      'View Report',
-    ];
-    return _Line(
-      cells: cells,
-      resultColor: compliant
-          ? const Color(0xFF1D9B5C)
-          : const Color(0xFFD34E55),
-      onAction: () => Navigator.of(context).push(
+    final mrp = (inspection['mrp']?.toString() ?? '').trim();
+    final qty = (inspection['net_quantity']?.toString() ?? '').trim();
+    final issues = _issueCount(inspection['possible_issues']);
+
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => InspectionDetailsScreen(inspection: inspection),
         ),
       ),
-    );
-  }
-
-  String _date(DateTime value) =>
-      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-}
-
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.cells,
-    this.header = false,
-    this.resultColor,
-    this.onAction,
-  });
-  final List<String> cells;
-  final bool header;
-  final Color? resultColor;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: const Color(0xFFE8EDF2),
-            width: header ? 1 : .7,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
           ),
-        ),
-      ),
-      child: Row(
-        children: cells.asMap().entries.map((entry) {
-          final isAction = entry.key == cells.length - 1 && onAction != null;
-          return SizedBox(
-            width: entry.key == 0 ? 240 : 140,
-            child: isAction
-                ? TextButton(
-                    onPressed: onAction,
-                    child: Text(
-                      entry.value,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        color: Color(0xFF2964D8),
+          child: Row(
+            children: [
+              StatusGlyph(
+                kind: compliant ? StatusKind.compliant : StatusKind.violation,
+                color: compliant ? c.compliant : c.violation,
+                innerColor: c.surface,
+                size: 16,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      inspection['product_name']?.toString() ?? 'Unnamed product',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.ui(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
                       ),
                     ),
-                  )
-                : Text(
-                    entry.value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: header ? 8 : 10,
-                      color:
-                          resultColor ??
-                          (header
-                              ? const Color(0xFF718096)
-                              : const Color(0xFF344054)),
-                      fontWeight:
-                          header || (resultColor != null && entry.key == 4)
-                          ? FontWeight.w700
-                          : FontWeight.w400,
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (mrp.isNotEmpty) 'MRP $mrp',
+                        if (qty.isNotEmpty) qty,
+                        '$issues ${issues == 1 ? 'issue' : 'issues'}',
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.mono(fontSize: 11.5, color: c.ink3),
                     ),
-                  ),
-          );
-        }).toList(),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              StatusChip(
+                compact: true,
+                label: compliant ? 'Compliant' : 'Violation',
+                kind: compliant ? StatusKind.compliant : StatusKind.violation,
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 18, color: c.ink3),
+            ],
+          ),
+        ),
       ),
     );
   }
-}
-
-class _Pagination extends StatelessWidget {
-  const _Pagination({
-    required this.page,
-    required this.pageCount,
-    required this.onPageChanged,
-  });
-  final int page;
-  final int pageCount;
-  final ValueChanged<int> onPageChanged;
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.end,
-    children: [
-      IconButton(
-        onPressed: page > 0 ? () => onPageChanged(page - 1) : null,
-        icon: const Icon(Icons.chevron_left_rounded),
-      ),
-      Text(
-        '${page + 1} / $pageCount',
-        style: const TextStyle(fontSize: 11, color: Color(0xFF53647A)),
-      ),
-      IconButton(
-        onPressed: page + 1 < pageCount ? () => onPageChanged(page + 1) : null,
-        icon: const Icon(Icons.chevron_right_rounded),
-      ),
-    ],
-  );
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: const Color(0xFFB9D0E6)),
-    ),
-    child: child,
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(35),
-    child: Center(
-      child: Text(
-        'No inspections found.',
-        style: TextStyle(fontSize: 12, color: Color(0xFF68716D)),
-      ),
-    ),
-  );
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.error, required this.onRetry});
-  final Object error;
-  final Future<void> Function() onRetry;
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFF68716D)),
-        const SizedBox(height: 12),
-        const Text('Unable to load inspections.'),
-        const SizedBox(height: 6),
-        SizedBox(
-          width: 420,
-          child: Text(
-            error.toString(),
-            textAlign: TextAlign.center,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF68716D)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: onRetry,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Try again'),
-        ),
-      ],
-    ),
-  );
 }
 
 int _issueCount(Object? value) {
@@ -603,7 +368,7 @@ int _issueCount(Object? value) {
     if (decoded is List) return decoded.length;
     if (decoded is Map) return 1;
   } on FormatException {
-    // Plain issue descriptions are valid TEXT values.
+    // plain text
   }
   return 1;
 }
